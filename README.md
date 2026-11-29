@@ -29,7 +29,7 @@ et la valider c'est vérifier les types.**
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests                       # 182 tests
+python -m pytest tests                       # 183 tests
 python -m nckl.compiler core domains corpus  # compile et valide le corpus
 ```
 
@@ -87,7 +87,7 @@ Un cas de test est un fichier NCKL qui marque ses propres lignes fautives par
 
 ## État
 
-182 tests passent. 170 notions, 4 domaines, 25 familles, 0 erreur. Le site fait
+183 tests passent. 170 notions, 4 domaines, 25 familles, 0 erreur. Le site fait
 212 pages et 591 exercices, dont aucun n'est rédigé à la main.
 
 Ce qui n'est pas fait, et pourquoi : une seule notion est `validated`, parce que

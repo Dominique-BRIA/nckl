@@ -264,6 +264,35 @@ class Site:
         return self.page(1, dom.label, body)
 
     # ------------------------------------------------------------ motifs
+    def _domains_of(self, occ) -> frozenset:
+        return frozenset(self.m.entities[x].domain for x in occ.bindings.values()
+                         if x in self.m.entities)
+
+    def pair_occurrences(self, occs: list) -> list:
+        """Apparie les occurrences en mettant d'abord celles de domaines différents.
+
+        Apparier dans l'ordre de déclaration mettrait les paires réseau-réseau
+        en tête et reléguerait la paire réseau-programmation à la fin : or c'est
+        exactement celle qui montre que le mécanisme ne tient pas au domaine.
+        """
+        restantes = list(occs)
+        paires = []
+        while len(restantes) >= 2:
+            a = restantes.pop(0)
+            da = self._domains_of(a)
+            autre = next((o for o in restantes if not (self._domains_of(o) & da)), None)
+            if autre is None:
+                autre = restantes[0]
+            restantes.remove(autre)
+            paires.append([a, autre])
+        if restantes:
+            paires.append([restantes[0]])
+        # les paires qui traversent deux domaines d'abord, l'ordre restant stable
+        paires.sort(key=lambda p: len(p) < 2 or not (self._domains_of(p[0])
+                                                     & self._domains_of(p[1])),
+                    reverse=True)
+        return paires
+
     def pattern_page(self, pid: str) -> str:
         p = self.m.patterns[pid]
         occs = [o for o in getattr(self.m, "occurs_valid", []) if o.pattern == pid]
@@ -280,9 +309,10 @@ class Site:
         if len(occs) >= 2:
             parts.append("<h2>Le même mécanisme, deux fois</h2>")
             parts.append('<p class="sub">Les deux dessins ont exactement la même forme. '
-                         "Ce qui change, c'est seulement ce qui remplit les emplacements.</p>")
-            for i in range(0, len(occs) - 1, 2):
-                pair = occs[i:i + 2]
+                         "Ce qui change, c'est seulement ce qui remplit les emplacements. "
+                         "Les paires qui traversent deux domaines viennent d'abord : c'est "
+                         "là que la ressemblance apprend le plus.</p>")
+            for pair in self.pair_occurrences(occs):
                 cells = ""
                 for o in pair:
                     dom = {self.m.entities[x].domain for x in o.bindings.values()}

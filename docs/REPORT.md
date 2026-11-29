@@ -1,6 +1,6 @@
 # Rapport — NCKL au 29 novembre 2026
 
-**État** : les huit lots du plan ont été ouverts et sept sont terminés. 182 tests
+**État** : les huit lots du plan ont été ouverts et sept sont terminés. 183 tests
 passent. Le corpus compte 170 notions dans 4 domaines et 25 familles, sans une
 seule erreur de compilation. Le site produit 212 pages consultables hors ligne,
 avec 591 exercices dont aucun n'a été rédigé à la main.
@@ -21,7 +21,7 @@ avec 591 exercices dont aucun n'a été rédigé à la main.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests                                  # 182 tests
+python -m pytest tests                                  # 183 tests
 python -m nckl.compiler core domains corpus --site site --pack pack.sqlite
 python -m nckl.serve --site site --pack pack.sqlite     # le site, la validation, le manifeste
 python -m nckl.ingest un-cours.pdf --domain net --source src.internal

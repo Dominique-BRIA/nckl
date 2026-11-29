@@ -209,3 +209,23 @@ def test_les_questions_fermees_ont_les_deux_reponses(res):
     assert fermees, "le corpus devrait produire des questions fermées"
     reponses = {q["answer"] for q in fermees}
     assert reponses == {"oui", "non"}, f"réponses rencontrées : {reponses}"
+
+
+def test_les_paires_inter_domaines_viennent_d_abord(res, site):
+    """L'écran des motifs doit montrer d'abord ce qui traverse un domaine.
+
+    Apparier dans l'ordre de déclaration mettait les paires réseau-réseau en
+    tête et reléguait la paire réseau-programmation à la fin : c'est pourtant
+    elle qui montre que le mécanisme ne tient pas au domaine.
+    """
+    import re
+    out, _ = site
+    page = out / "m" / "pat.key_value_table.html"
+    caps = re.findall(r"<figcaption>([^<]*)</figcaption>",
+                      page.read_text(encoding="utf-8"))
+    assert len(caps) >= 4
+    paires = [(caps[i], caps[i + 1]) for i in range(0, len(caps) - 1, 2)]
+    croisees = [i for i, (a, b) in enumerate(paires) if a != b]
+    assert croisees, "il doit exister au moins une paire entre deux domaines"
+    assert croisees[0] == 0, f"les paires croisées doivent ouvrir la page : {paires}"
+    assert max(croisees) < len([p for p in paires if p[0] != p[1]])
