@@ -1,0 +1,277 @@
+# TOUR 5 — Résolution de noms, attribution d'adresses, signalisation, traduction.
+#
+# Quatre services, et la même forme à chaque fois : une table qui mène d'une
+# clé connue à une valeur inconnue. Le cache DNS, le cache de voisins, la table
+# des baux et la table de traduction remplissent tous la variable T du motif
+# clé-valeur. C'est le moment où la répétition commence à payer : qui a compris
+# le cache ARP a déjà compris les trois autres.
+
+SOURCE rfc.3022 { type: rfc ref: "RFC 3022" title: "Traditional IP Network Address Translator" }
+
+# ---------------------------------------------------------------- acteurs et rôles
+NOTION net.host : net.actor {
+  name: "Hôte"
+  alias: ["machine terminale"]
+  definition: "Équipement d'extrémité qui produit et consomme les données, par opposition aux équipements qui ne font que les relayer."
+  level: introductory
+  layer = [network, application]
+  occupies -> net.client, net.server
+  source: [rfc.1812]
+}
+
+NOTION net.client : net.role {
+  name: "Client"
+  definition: "Position de celui qui ouvre l'échange et formule la demande."
+  level: introductory
+  source: [src.internal]
+}
+
+NOTION net.server : net.role {
+  name: "Serveur"
+  definition: "Position de celui qui attend les demandes et y répond ; c'est une position dans un échange, pas un type de machine."
+  level: introductory
+  source: [src.internal]
+}
+
+NOTION net.resolver : net.role {
+  name: "Résolveur"
+  definition: "Position de celui qui, pour le compte d'une application, va chercher la réponse à une question de nommage."
+  level: intermediate
+  is_a -> net.client
+  source: [rfc.1034]
+}
+
+# ---------------------------------------------------------------- nommage
+NOTION net.domain_name : net.identifier {
+  name: "Nom de domaine"
+  definition: "Suite d'étiquettes séparées par des points, qui désigne un hôte ou un service d'une façon que les gens retiennent."
+  level: introductory
+  scope = global
+  designates -> net.host
+  source: [rfc.1034]
+}
+
+NOTION net.dns_cache : net.structure {
+  name: "Cache DNS"
+  definition: "Structure qui garde un moment les réponses déjà obtenues, pour ne pas reposer deux fois la même question."
+  level: intermediate
+  layer = [application]
+  has_key -> net.domain_name
+  has_value -> net.ipv4_address
+  source: [rfc.1035]
+}
+
+NOTION net.dns_resolution : net.mechanism {
+  name: "Résolution de nom"
+  definition: "Opération qui part d'un nom de domaine et rend une adresse : on regarde d'abord le cache, puis on interroge les serveurs de proche en proche."
+  level: intermediate
+  layer = [application]
+  consults -> net.dns_cache
+  updates -> net.dns_cache
+  source: [rfc.1034]
+}
+
+NOTION net.dns : net.protocol {
+  name: "DNS"
+  alias: ["Domain Name System"]
+  definition: "Service réparti qui traduit les noms de domaine en adresses ; aucune machine ne connaît tout, chacune sait à qui demander la suite."
+  level: intermediate
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  implements -> net.dns_resolution
+  uses -> net.domain_name
+  source: [rfc.1034, rfc.1035]
+}
+
+# ---------------------------------------------------------------- attribution d'adresses
+NOTION net.lease_table : net.structure {
+  name: "Table des baux"
+  definition: "Structure du serveur DHCP qui retient, pour chaque adresse MAC servie, l'adresse IPv4 prêtée et jusqu'à quand."
+  level: intermediate
+  layer = [application]
+  has_key -> net.mac_address
+  has_value -> net.ipv4_address
+  source: [rfc.2131]
+}
+
+NOTION net.lease_duration : net.property {
+  name: "Durée de bail"
+  definition: "Temps pendant lequel une adresse prêtée reste valable ; passé ce délai, le client doit la renouveler ou la rendre."
+  level: intermediate
+  unit = "s"
+  qualifies -> net.address_allocation
+  source: [rfc.2131]
+}
+
+NOTION net.address_allocation : net.mechanism {
+  name: "Attribution d'adresse"
+  definition: "Opération qui choisit une adresse libre dans la plage disponible, la note comme prêtée et la communique au client."
+  level: intermediate
+  layer = [application]
+  consults -> net.lease_table
+  updates -> net.lease_table
+  source: [rfc.2131]
+}
+
+NOTION net.dhcp : net.protocol {
+  name: "DHCP"
+  alias: ["Dynamic Host Configuration Protocol"]
+  definition: "Protocole par lequel un hôte qui vient de démarrer obtient une adresse IPv4, un masque, une passerelle et un résolveur, sans configuration manuelle."
+  level: introductory
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  implements -> net.address_allocation
+  uses -> net.mac_address
+  source: [rfc.2131]
+}
+
+NOTION net.lease_expiry : net.event {
+  name: "Expiration du bail"
+  definition: "Instant où une adresse prêtée cesse d'être valable, faute de renouvellement."
+  level: intermediate
+  triggers -> net.address_allocation
+  source: [rfc.2131]
+}
+
+# ---------------------------------------------------------------- découverte de voisins
+NOTION net.neighbor_cache : net.structure {
+  name: "Cache de voisins"
+  definition: "Équivalent IPv6 du cache ARP : il retient quelle adresse MAC correspond à quelle adresse IPv6 sur le lien local."
+  level: intermediate
+  layer = [link, network]
+  has_key -> net.ipv6_address
+  has_value -> net.mac_address
+  source: [rfc.4861]
+}
+
+NOTION net.neighbor_discovery : net.mechanism {
+  name: "Découverte de voisins"
+  definition: "Opération qui demande sur le lien local quelle interface porte une adresse IPv6 donnée, et retient la réponse."
+  level: intermediate
+  layer = [link, network]
+  consults -> net.neighbor_cache
+  updates -> net.neighbor_cache
+  source: [rfc.4861]
+}
+
+NOTION net.ndp : net.protocol {
+  name: "NDP"
+  alias: ["Neighbor Discovery Protocol"]
+  definition: "Protocole d'IPv6 qui remplace ARP et fait davantage : résolution d'adresse, découverte des routeurs et autoconfiguration."
+  level: intermediate
+  layer = [link, network]
+  connection_oriented = false
+  reliable = false
+  implements -> net.neighbor_discovery
+  uses -> net.ipv6_address
+  source: [rfc.4861]
+}
+
+# ---------------------------------------------------------------- signalisation
+NOTION net.icmp_message : net.data_unit {
+  name: "Message ICMP"
+  definition: "Message de service transporté par IP, qui signale une anomalie ou répond à un test."
+  level: intermediate
+  grain = unit
+  layer = [network]
+  source: [rfc.792]
+}
+
+NOTION net.icmp : net.protocol {
+  name: "ICMP"
+  alias: ["Internet Control Message Protocol"]
+  definition: "Protocole de signalisation d'IP : il ne transporte pas de données utiles, il dit pourquoi un paquet n'est pas arrivé."
+  level: intermediate
+  layer = [network]
+  connection_oriented = false
+  reliable = false
+  produces -> net.icmp_message
+  source: [rfc.792]
+}
+
+NOTION net.unreachable : net.event {
+  name: "Destination inaccessible"
+  definition: "Cas où un routeur n'a aucune route vers la destination : il jette le paquet et le signale à la source."
+  level: intermediate
+  source: [rfc.792]
+}
+
+# ---------------------------------------------------------------- traduction d'adresses
+NOTION net.private_address : net.identifier {
+  name: "Adresse privée"
+  definition: "Adresse IPv4 réservée aux réseaux internes, que personne n'achemine sur l'Internet public."
+  level: introductory
+  size_bits = 32
+  scope = network
+  is_a -> net.ipv4_address
+  source: [rfc.1918]
+}
+
+NOTION net.nat_table : net.structure {
+  name: "Table de traduction"
+  definition: "Structure qui retient, pour chaque communication sortante, la correspondance entre l'adresse privée interne et l'adresse publique utilisée dehors."
+  level: intermediate
+  layer = [network, transport]
+  has_key -> net.private_address
+  has_value -> net.ipv4_address
+  source: [rfc.3022]
+}
+
+NOTION net.nat : net.mechanism {
+  name: "Traduction d'adresses"
+  alias: ["NAT"]
+  definition: "Opération qui réécrit l'adresse source des paquets sortants et refait le chemin inverse au retour, pour que plusieurs machines privées partagent une adresse publique."
+  level: intermediate
+  layer = [network, transport]
+  consults -> net.nat_table
+  updates -> net.nat_table
+  transforms -> net.ip_packet
+  source: [rfc.3022]
+}
+
+# ---------------------------------------------------------------- prérequis
+PREREQ net.host -> net.client
+PREREQ net.client -> net.server { strength: recommended
+  why: "les deux positions se définissent l'une par l'autre" }
+PREREQ net.ipv4_address -> net.domain_name
+PREREQ net.domain_name -> net.dns_cache
+PREREQ net.dns_cache -> net.dns_resolution
+PREREQ net.dns_resolution -> net.dns
+PREREQ net.client -> net.dns { strength: recommended }
+PREREQ net.mac_address -> net.lease_table
+PREREQ net.lease_table -> net.address_allocation
+PREREQ net.address_allocation -> net.dhcp
+PREREQ net.arp -> net.ndp { strength: recommended
+  why: "la découverte de voisins est le même travail qu'ARP, du côté d'IPv6" }
+PREREQ net.ipv6_address -> net.neighbor_cache
+PREREQ net.neighbor_cache -> net.neighbor_discovery
+PREREQ net.ipv4 -> net.icmp
+PREREQ net.private_address -> net.nat_table
+PREREQ net.nat_table -> net.nat
+PREREQ net.forwarding -> net.nat { strength: recommended }
+
+# ---------------------------------------------------------------- motifs
+OCCURS pat.key_value_table { T = net.dns_cache, K = net.domain_name, V = net.ipv4_address }
+OCCURS pat.key_value_table { T = net.lease_table, K = net.mac_address, V = net.ipv4_address }
+OCCURS pat.key_value_table { T = net.neighbor_cache, K = net.ipv6_address, V = net.mac_address }
+OCCURS pat.key_value_table { T = net.nat_table, K = net.private_address, V = net.ipv4_address }
+OCCURS pat.id_resolution { T = net.neighbor_cache, A = net.ipv6_address, B = net.mac_address,
+                           X = net.network_interface }
+# Pas d occurrence de pat.id_resolution pour le DNS, et c est instructif : ce
+# motif exige que les deux identifiants designent LA MEME chose. Or un nom de
+# domaine designe un hote, tandis qu une adresse IP designe une interface. La
+# resolution de nom et la resolution d adresse se ressemblent par la table,
+# pas par la chose designee ; le compilateur a refuse de confondre les deux.
+OCCURS pat.timeout_action { E = net.lease_expiry, M = net.address_allocation, T = net.lease_table }
+
+# ---------------------------------------------------------------- analogies
+ALIGN net.neighbor_cache ~analogous net.arp_cache via pat.key_value_table {
+  why: "exactement le même travail, à deux versions du protocole réseau" }
+ALIGN net.dns_cache ~analogous prog.symbol_table via pat.key_value_table {
+  why: "un nom que l'humain retient mène à une adresse que la machine utilise" }
+ALIGN net.domain_name ~analogous prog.var_name via pat.key_value_table {
+  why: "des deux côtés, c'est le nom lisible qui sert de clé" }
+ALIGN net.dns_cache ~analogous net.arp_cache via pat.key_value_table {
+  why: "même forme, deux couches : résoudre un nom, résoudre une adresse" }

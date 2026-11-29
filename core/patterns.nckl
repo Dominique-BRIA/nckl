@@ -27,3 +27,9 @@ PATTERN pat.timeout_action "Expiration puis action" {
   E triggers M
   M updates T
 }
+
+PATTERN pat.header_field "Champ d'en-tête d'un protocole" {
+  vars: { P: rule, U: datum, F: datum }
+  P produces U
+  F part_of U
+}

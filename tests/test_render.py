@@ -117,11 +117,23 @@ def test_les_rubriques_sont_dans_le_meme_ordre_par_nature(res):
 
 
 def test_une_rubrique_vide_dit_quoi_ecrire(res):
+    """La liste de contrôle d'accès déclare sa clé mais pas sa valeur, exprès :
+    le verdict « accepter » ou « rejeter » n'est aucune des neuf natures. La
+    fiche doit montrer ce trou et dire quoi écrire, au lieu de le cacher."""
     ex = Explainer(res.model)
-    # net.ip_prefix est une ébauche : ses rubriques doivent être vides mais parlantes
-    blocks = {b["title"]: b for b in ex.explain("net.ip_prefix")["blocks"]}
-    assert blocks["Ce qu'il désigne"]["missing"], "une rubrique vide doit dire quoi déclarer"
-    assert "designates" in blocks["Ce qu'il désigne"]["missing"]
+    blocks = {b["title"]: b for b in ex.explain("net.acl")["blocks"]}
+    assert blocks["Sa clé"]["items"], "la clé est déclarée"
+    assert blocks["Sa valeur"]["missing"], "une rubrique vide doit dire quoi déclarer"
+    assert "has_value" in blocks["Sa valeur"]["missing"]
+
+
+def test_toute_rubrique_vide_porte_un_message(res):
+    """Aucune rubrique ne doit être vide en silence, sur aucune notion."""
+    ex = Explainer(res.model)
+    for eid in res.model.entities:
+        for b in ex.explain(eid)["blocks"]:
+            if not b["items"]:
+                assert b.get("missing") or b.get("note"), f"{eid} / {b['title']} : vide et muette"
 
 
 def test_le_transfert_apparait_dans_les_deux_sens(res):

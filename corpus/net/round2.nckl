@@ -33,6 +33,7 @@ NOTION net.ipv6_address : net.identifier {
   level: intermediate
   size_bits = 128
   scope = global
+  designates -> net.network_interface
   source: [rfc.4861]
 }
 

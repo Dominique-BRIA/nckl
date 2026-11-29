@@ -1,0 +1,396 @@
+# TOUR 6 — Sécurité, qualité de service, sans-fil, supervision.
+#
+# Ce tour fait travailler deux choses qui dormaient : les étiquettes
+# transversales (« security », « performance »), qui ne sont pas des familles
+# et n'en seront jamais, et la nature « grandeur », jusqu'ici presque vide côté
+# réseau.
+
+SOURCE rfc.8446 { type: rfc ref: "RFC 8446" title: "The Transport Layer Security (TLS) Protocol Version 1.3" }
+SOURCE rfc.4301 { type: rfc ref: "RFC 4301" title: "Security Architecture for the Internet Protocol" }
+SOURCE rfc.2474 { type: rfc ref: "RFC 2474" title: "Definition of the Differentiated Services Field" }
+SOURCE rfc.1157 { type: rfc ref: "RFC 1157" title: "A Simple Network Management Protocol (SNMP)" }
+SOURCE ieee.802.11 { type: standard ref: "IEEE 802.11" title: "Wireless LAN MAC and PHY Specifications" }
+
+# ---------------------------------------------------------------- familles ajoutées
+FAMILY net.flow : entity "Flux et sessions" {
+  question: "Entre qui et qui, de quand à quand, et avec quelles exigences ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+
+FAMILY net.policy : rule "Politiques et règles de filtrage" {
+  question: "Qu'autorise-t-elle, qu'interdit-elle, dans quel ordre les règles sont-elles lues ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+
+# ---------------------------------------------------------------- sécurité
+NOTION net.traffic_flow : net.flow {
+  name: "Flux"
+  definition: "Suite de paquets qui vont du même émetteur au même destinataire pour un même usage ; c'est l'unité à laquelle on applique une politique ou une garantie."
+  level: intermediate
+  layer = [network, transport]
+  source: [rfc.2474]
+}
+
+NOTION net.tls_session : net.flow {
+  name: "Session TLS"
+  definition: "Échange protégé entre un client et un serveur, ouvert par une négociation puis chiffré de bout en bout."
+  level: advanced
+  layer = [application]
+  tags: [security]
+  source: [rfc.8446]
+}
+
+NOTION net.certificate : net.data_unit {
+  name: "Certificat"
+  definition: "Document signé qui lie un nom de domaine à une clé publique, et qu'une autorité reconnue garantit."
+  level: advanced
+  grain = unit
+  layer = [application]
+  tags: [security]
+  carries -> net.domain_name
+  source: [rfc.8446]
+}
+
+NOTION net.handshake : net.mechanism {
+  name: "Négociation TLS"
+  definition: "Opération qui vérifie le certificat du serveur, choisit les algorithmes et établit les clés avant qu'aucune donnée utile ne circule."
+  level: advanced
+  layer = [application]
+  tags: [security]
+  consults -> net.dns_cache
+  source: [rfc.8446]
+}
+
+NOTION net.encryption : net.mechanism {
+  name: "Chiffrement"
+  definition: "Opération qui rend une donnée illisible pour qui n'a pas la clé, sans rien changer à sa taille utile ni à son acheminement."
+  level: intermediate
+  tags: [security]
+  transforms -> net.app_data
+  source: [rfc.8446]
+}
+
+NOTION net.tls : net.protocol {
+  name: "TLS"
+  alias: ["Transport Layer Security"]
+  definition: "Protocole qui s'intercale entre le transport et l'application pour authentifier le serveur et chiffrer l'échange."
+  level: advanced
+  layer = [application]
+  connection_oriented = true
+  reliable = true
+  tags: [security]
+  implements -> net.handshake, net.encryption
+  source: [rfc.8446]
+}
+
+NOTION net.ipsec : net.protocol {
+  name: "IPsec"
+  definition: "Ensemble de protocoles qui protègent les paquets IP eux-mêmes, et permettent de relier deux réseaux privés à travers l'Internet public."
+  level: advanced
+  layer = [network]
+  connection_oriented = false
+  reliable = false
+  tags: [security]
+  implements -> net.encryption
+  source: [rfc.4301]
+}
+
+NOTION net.firewall : net.actor {
+  name: "Pare-feu"
+  definition: "Équipement qui laisse passer ou rejette chaque paquet selon une liste de règles lues dans l'ordre."
+  level: introductory
+  layer = [network, transport]
+  tags: [security]
+  consults -> net.acl
+  source: [rfc.4301]
+}
+
+NOTION net.acl : net.structure {
+  name: "Liste de contrôle d'accès"
+  alias: ["ACL"]
+  definition: "Suite ordonnée de règles qui décrivent, par adresse et par port, ce qui est permis et ce qui est refusé."
+  level: intermediate
+  layer = [network, transport]
+  tags: [security]
+  # La clé est déclarée, pas la valeur : le verdict « accepter » ou « rejeter »
+  # est une décision, pas une chose du réseau. Aucune des neuf natures ne le
+  # décrit honnêtement, et le forcer dans « donnée » serait mentir sur le
+  # modèle. La fiche affichera donc ce trou, et c'est volontaire.
+  has_key -> net.ipv4_address, net.tcp_port
+  source: [rfc.4301]
+}
+
+NOTION net.packet_filtering : net.policy {
+  name: "Filtrage de paquets"
+  definition: "Règle qui compare chaque paquet aux entrées de la liste de contrôle d'accès et s'arrête à la première qui correspond."
+  level: intermediate
+  layer = [network, transport]
+  tags: [security]
+  consults -> net.acl
+  source: [rfc.4301]
+}
+
+NOTION net.spoofing : net.event {
+  name: "Usurpation d'adresse"
+  definition: "Envoi de paquets portant une adresse source qui n'est pas la sienne ; rien dans IP ne l'empêche, c'est au filtrage de le détecter."
+  level: advanced
+  tags: [security]
+  source: [rfc.4301]
+}
+
+# ---------------------------------------------------------------- qualité de service
+NOTION net.latency : net.property {
+  name: "Latence"
+  alias: ["délai"]
+  definition: "Temps qu'un paquet met pour aller d'un bout à l'autre ; elle additionne la propagation, la mise en file et le traitement."
+  level: introductory
+  unit = "ms"
+  tags: [performance]
+  qualifies -> net.ip_packet
+  measured_by -> net.forwarding
+  source: [rfc.2474]
+}
+
+NOTION net.jitter : net.property {
+  name: "Gigue"
+  definition: "Variation de la latence d'un paquet au suivant ; c'est elle, plus que la latence elle-même, qui gêne la voix et la vidéo."
+  level: intermediate
+  unit = "ms"
+  tags: [performance]
+  qualifies -> net.traffic_flow
+  source: [rfc.2474]
+}
+
+NOTION net.loss_rate : net.property {
+  name: "Taux de perte"
+  definition: "Part des paquets qui n'arrivent pas ; sur un transport fiable elle se paie en retransmissions, donc en latence."
+  level: intermediate
+  unit = "%"
+  tags: [performance]
+  qualifies -> net.traffic_flow
+  source: [rfc.5681]
+}
+
+NOTION net.traffic_class : net.identifier {
+  name: "Classe de trafic"
+  alias: ["DSCP"]
+  definition: "Valeur de 6 bits inscrite dans l'en-tête IP, qui dit comment les routeurs doivent traiter ce paquet par rapport aux autres."
+  level: advanced
+  size_bits = 6
+  scope = network
+  tags: [performance]
+  designates -> net.traffic_flow
+  source: [rfc.2474]
+}
+
+NOTION net.dscp_field : net.data_unit {
+  name: "Champ de services différenciés"
+  grain = field
+  size_bits = 8
+  part_of -> net.ip_packet
+  carries -> net.traffic_class
+  source: [rfc.2474]
+}
+
+NOTION net.output_queue : net.structure {
+  name: "File d'attente de sortie"
+  definition: "Structure où un routeur range les paquets en attente d'émission ; c'est là que la latence s'accumule et que la perte commence."
+  level: intermediate
+  layer = [network]
+  tags: [performance]
+  has_key -> net.traffic_class
+  has_value -> net.ip_packet
+  source: [rfc.2474]
+}
+
+NOTION net.scheduling : net.mechanism {
+  name: "Ordonnancement"
+  definition: "Opération qui choisit, parmi les paquets en attente, lequel part maintenant : c'est là que la classe de trafic prend effet."
+  level: advanced
+  layer = [network]
+  tags: [performance]
+  consults -> net.output_queue
+  updates -> net.output_queue
+  transforms -> net.ip_packet
+  source: [rfc.2474]
+}
+
+NOTION net.congestion : net.event {
+  name: "Congestion"
+  definition: "État où il arrive plus de paquets qu'il n'en part : les files se remplissent, la latence monte, puis les paquets tombent."
+  level: intermediate
+  tags: [performance]
+  causes -> net.packet_loss
+  triggers -> net.scheduling
+  source: [rfc.5681]
+}
+
+NOTION net.packet_loss : net.event {
+  name: "Perte de paquet"
+  definition: "Disparition d'un paquet en route, par file pleine ou par erreur de transmission ; le réseau ne prévient pas, c'est au transport de s'en apercevoir."
+  level: introductory
+  tags: [performance]
+  triggers -> net.retransmission
+  source: [rfc.5681]
+}
+
+# ---------------------------------------------------------------- sans-fil
+NOTION net.radio_link : net.medium {
+  name: "Liaison radio"
+  definition: "Support partagé où toutes les stations à portée s'entendent : on ne peut ni câbler une collision, ni voir qui parle derrière un obstacle."
+  level: introductory
+  source: [ieee.802.11]
+}
+
+NOTION net.access_point : net.actor {
+  name: "Point d'accès"
+  definition: "Équipement qui relie les stations sans fil au réseau filaire, et à qui toutes s'associent avant d'échanger."
+  level: introductory
+  layer = [physical, link]
+  uses -> net.mac_address
+  source: [ieee.802.11]
+}
+
+NOTION net.ssid : net.identifier {
+  name: "Identifiant de réseau sans fil"
+  alias: ["SSID"]
+  definition: "Nom annoncé par un point d'accès, que les stations voient et choisissent ; il n'authentifie rien, il désigne seulement."
+  level: introductory
+  scope = link
+  designates -> net.access_point
+  source: [ieee.802.11]
+}
+
+NOTION net.signal_strength : net.property {
+  name: "Puissance du signal reçu"
+  definition: "Niveau auquel une station entend le point d'accès ; elle décide du débit retenu, donc du temps d'occupation du support."
+  level: intermediate
+  unit = "dBm"
+  tags: [performance]
+  qualifies -> net.radio_link
+  source: [ieee.802.11]
+}
+
+NOTION net.association : net.mechanism {
+  name: "Association"
+  definition: "Opération par laquelle une station se fait reconnaître d'un point d'accès avant de pouvoir émettre des données."
+  level: intermediate
+  layer = [link]
+  source: [ieee.802.11]
+}
+
+NOTION net.collision_avoidance : net.mechanism {
+  name: "Évitement de collision"
+  definition: "Opération qui écoute le support, attend un délai tiré au hasard, puis émet : sur une liaison radio on ne peut pas détecter la collision, seulement l'éviter."
+  level: advanced
+  layer = [link]
+  source: [ieee.802.11]
+}
+
+NOTION net.wifi : net.protocol {
+  name: "Wi-Fi"
+  alias: ["802.11"]
+  definition: "Famille de normes de réseau local sans fil : même adressage MAC qu'Ethernet, mais un accès au support entièrement différent."
+  level: introductory
+  layer = [physical, link]
+  connection_oriented = false
+  reliable = false
+  implements -> net.association, net.collision_avoidance
+  uses -> net.mac_address
+  source: [ieee.802.11]
+}
+
+# ---------------------------------------------------------------- supervision
+NOTION net.oid : net.identifier {
+  name: "Identifiant d'objet"
+  alias: ["OID"]
+  definition: "Suite de nombres séparés par des points qui désigne sans ambiguïté une grandeur observable d'un équipement."
+  level: advanced
+  scope = global
+  designates -> net.network_interface
+  source: [rfc.1157]
+}
+
+NOTION net.interface_counter : net.property {
+  name: "Compteur d'interface"
+  definition: "Nombre d'octets ou de paquets vus par une interface depuis son démarrage ; on en lit la différence entre deux relevés, pas la valeur."
+  level: intermediate
+  unit = "octet"
+  qualifies -> net.network_interface
+  source: [rfc.1157]
+}
+
+NOTION net.mib : net.structure {
+  name: "Base d'informations de gestion"
+  alias: ["MIB"]
+  definition: "Arbre des grandeurs qu'un équipement expose, chacune atteinte par son identifiant d'objet."
+  level: advanced
+  layer = [application]
+  has_key -> net.oid
+  has_value -> net.interface_counter
+  source: [rfc.1157]
+}
+
+NOTION net.polling : net.mechanism {
+  name: "Relevé périodique"
+  definition: "Opération qui demande à intervalles réguliers la valeur de quelques identifiants d'objet, et en garde l'historique."
+  level: intermediate
+  layer = [application]
+  consults -> net.mib
+  source: [rfc.1157]
+}
+
+NOTION net.snmp : net.protocol {
+  name: "SNMP"
+  alias: ["Simple Network Management Protocol"]
+  definition: "Protocole de supervision : il lit des grandeurs désignées par leur identifiant d'objet, et reçoit les alertes que les équipements envoient d'eux-mêmes."
+  level: advanced
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  implements -> net.polling
+  uses -> net.oid
+  source: [rfc.1157]
+}
+
+# ---------------------------------------------------------------- prérequis
+PREREQ net.ip_packet -> net.traffic_flow
+PREREQ net.domain_name -> net.certificate
+PREREQ net.certificate -> net.handshake
+PREREQ net.handshake -> net.tls
+PREREQ net.tcp -> net.tls { strength: essential }
+PREREQ net.ipv4_address -> net.acl
+PREREQ net.acl -> net.packet_filtering
+PREREQ net.packet_filtering -> net.firewall
+PREREQ net.forwarding -> net.latency { strength: recommended }
+PREREQ net.latency -> net.jitter
+PREREQ net.traffic_flow -> net.traffic_class
+PREREQ net.traffic_class -> net.output_queue
+PREREQ net.output_queue -> net.scheduling
+PREREQ net.output_queue -> net.congestion
+PREREQ net.congestion -> net.packet_loss
+PREREQ net.packet_loss -> net.retransmission { strength: recommended
+  why: "la retransmission n'a de sens que si l'on sait d'où viennent les pertes" }
+PREREQ net.radio_link -> net.wifi
+PREREQ net.mac_address -> net.wifi { strength: recommended
+  why: "le Wi-Fi reprend l'adressage d'Ethernet et ne change que l'accès au support" }
+PREREQ net.access_point -> net.ssid
+PREREQ net.network_interface -> net.oid
+PREREQ net.oid -> net.mib
+PREREQ net.mib -> net.polling
+PREREQ net.polling -> net.snmp
+
+# ---------------------------------------------------------------- motifs
+OCCURS pat.key_value_table { T = net.output_queue, K = net.traffic_class, V = net.ip_packet }
+OCCURS pat.key_value_table { T = net.mib, K = net.oid, V = net.interface_counter }
+OCCURS pat.lookup_transform { M = net.scheduling, T = net.output_queue, U = net.ip_packet }
+OCCURS pat.timeout_action { E = net.congestion, M = net.scheduling, T = net.output_queue }
+OCCURS pat.header_field { P = net.ipv4, U = net.ip_packet, F = net.dscp_field }
+
+# ---------------------------------------------------------------- analogies
+ALIGN net.mib ~analogous prog.symbol_table via pat.key_value_table {
+  why: "un identifiant désigne une case, la table rend ce qu'elle contient" }
+ALIGN net.scheduling ~analogous net.forwarding via pat.lookup_transform {
+  why: "même geste : consulter une structure, puis agir sur le paquet" }
+ALIGN net.switch_forwarding ~analogous net.forwarding via pat.lookup_transform {
+  why: "la commutation est à la couche liaison ce que l'acheminement est au réseau" }

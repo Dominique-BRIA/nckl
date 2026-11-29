@@ -1,0 +1,34 @@
+Chapitre 9 — Diffusion, taille des unités et interposition
+
+La diffusion restreinte est un mécanisme qui envoie une même donnée à un groupe
+d'abonnés, en ne la dupliquant qu'aux embranchements du réseau.
+
+L'adresse de groupe est un identifiant de 32 bits qui désigne non pas une
+interface mais l'ensemble des interfaces abonnées à un même flux.
+
+L'unité maximale de transmission est une grandeur qui donne la plus grande
+taille de charge utile qu'un lien accepte sans découpage.
+
+La fragmentation est un mécanisme qui découpe un paquet trop grand en morceaux
+que le lien suivant accepte, et que le destinataire réassemble.
+
+La table de groupes est une table qui associe chaque adresse de groupe à la
+liste des interfaces par lesquelles il faut recopier le flux.
+
+Le mandataire est un équipement qui reçoit la demande du client, la reformule et
+la transmet au serveur, puis renvoie la réponse en sens inverse.
+
+Le répartiteur de charge est un équipement de la couche transport qui distribue
+les connexions entrantes sur plusieurs serveurs équivalents.
+
+Le tunnel est un mécanisme qui transporte un paquet d'un protocole à l'intérieur
+de la charge utile d'un autre, pour traverser un réseau qui ne le comprend pas.
+
+Le protocole IGMP est un protocole de la couche réseau qui sert aux hôtes à
+annoncer les groupes de diffusion auxquels ils veulent s'abonner.
+
+L'épuisement des ports est une panne qui survient lorsque toutes les valeurs de
+port disponibles sont déjà prises par des traductions en cours.
+
+La transparence est une propriété souhaitable des interpositions réseau, et ce
+paragraphe est volontairement vague pour qu'aucune famille ne s'en déduise.

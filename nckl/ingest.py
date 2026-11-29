@@ -43,7 +43,8 @@ FAMILY_HINTS = [
      "data_unit"),
     (r"\b(table|cache|file d'attente|tampon|m[ée]moire|base)\b", "structure"),
     (r"\b(m[ée]canisme|algorithme|proc[ée]dure|op[ée]ration|calcul)\b", "mechanism"),
-    (r"\b(d[ée]bit|latence|gigue|taux|bande passante|temps)\b", "property"),
+    (r"\b(d[ée]bit|latence|gigue|taux|bande passante|temps|grandeur|mesure|taille|"
+     r"dur[ée]e|puissance|longueur|nombre de)\b", "property"),
     (r"\b(panne|perte|collision|congestion|erreur|expiration|incident)\b", "event"),
     (r"\b(client|serveur|[ée]metteur|r[ée]cepteur|initiateur|r[ôo]le)\b", "role"),
     (r"\b(commutateur|routeur|[ée]quipement|h[ôo]te|machine|interface|carte)\b", "actor"),
@@ -159,6 +160,22 @@ class Ingestor:
         r"\b(?:le\s+)?champ\s+«?\s*(?P<f>[\w''\-\. ]{2,40}?)\s*»?\s+"
         r"(?:contient|porte|indique|donne)\s+(?P<what>.{5,120})", re.I)
 
+    # Mots de genre que les cours collent devant un nom : « le protocole STP »,
+    # « l'adresse MAC », « le mécanisme de reprise ». On les retire POUR LA
+    # COMPARAISON seulement, jamais pour nommer : « table de commutation » est
+    # un vrai nom, dont « table » fait partie.
+    GENUS = ("protocole", "adresse", "table", "cache", "champ", "mecanisme",
+             "norme", "service", "message", "unite", "mode")
+
+    def already_known(self, name: str) -> bool:
+        n = norm_label(name)
+        if n in self.known:
+            return True
+        mots = n.split()
+        if len(mots) > 1 and mots[0] in self.GENUS:
+            return " ".join(mots[1:]) in self.known
+        return False
+
     def _hint(self, text: str) -> str | None:
         low = norm_label(text)
         for rx, fam in FAMILY_HINTS:
@@ -230,7 +247,7 @@ class Ingestor:
             return out
         name = self.as_name(m.group("name").strip(" .,;:"))
         rest = m.group("rest").strip()
-        if norm_label(name) in self.known:
+        if self.already_known(name):
             return out                    # déjà écrite : ne pas la redéclarer
         if len(name) < 3 or norm_label(name) in ("il", "elle", "cela", "ce", "on",
                                                  "ce paragraphe", "ce chapitre"):

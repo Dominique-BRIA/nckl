@@ -1,0 +1,95 @@
+# PROGRAMMATION — de quoi faire tenir le transfert dans les deux sens.
+#
+# Le corpus réseau est désormais riche ; si la programmation reste à quatre
+# notions, le transfert ne va que dans un sens et l'apprenant qui vient de la
+# programmation n'y gagne rien. Ce fichier ajoute les notions qui remplissent
+# les mêmes variables des mêmes motifs, et rien de plus : on ne couvre pas la
+# programmation, on la rend comparable.
+
+SOURCE src.prog { type: internal ref: "Rédaction interne"
+                  title: "Notions de programmation choisies pour le transfert" }
+
+NOTION prog.pointer : prog.identifier {
+  name: "Pointeur"
+  definition: "Valeur qui contient l'adresse d'une autre : la déréférencer, c'est faire exactement ce que fait une table de recherche, en un seul accès."
+  level: intermediate
+  designates -> prog.object
+  source: [src.prog]
+}
+
+NOTION prog.object : prog.entity {
+  name: "Objet en mémoire"
+  definition: "Zone de mémoire qui a une adresse, une taille et une durée de vie."
+  level: introductory
+  source: [src.prog]
+}
+
+NOTION prog.expression : prog.value {
+  name: "Expression"
+  definition: "Morceau de programme qui se réduit à une valeur ; un nom de variable en est la forme la plus simple."
+  level: introductory
+  carries -> prog.var_name
+  source: [src.prog]
+}
+
+NOTION prog.environment : prog.table {
+  name: "Environnement d'exécution"
+  alias: ["portée"]
+  definition: "Structure qui associe à chaque nom visible la valeur qu'il désigne à cet endroit du programme ; elle se consulte en remontant les portées."
+  level: intermediate
+  has_key -> prog.var_name
+  has_value -> prog.expression
+  source: [src.prog]
+}
+
+NOTION prog.name_resolution : prog.operation {
+  name: "Résolution de nom"
+  definition: "Opération qui cherche un nom dans l'environnement et remplace l'expression par ce qu'il désigne."
+  level: intermediate
+  consults -> prog.environment
+  transforms -> prog.expression
+  source: [src.prog]
+}
+
+NOTION prog.memo_cache : prog.table {
+  name: "Cache de résultats"
+  alias: ["mémoïsation"]
+  definition: "Structure qui garde le résultat déjà calculé pour une entrée donnée, afin de ne pas refaire le travail."
+  level: intermediate
+  has_key -> prog.var_name
+  has_value -> prog.expression
+  source: [src.prog]
+}
+
+PREREQ prog.var_name -> prog.environment
+PREREQ prog.environment -> prog.name_resolution
+PREREQ prog.address -> prog.pointer
+PREREQ prog.object -> prog.pointer
+PREREQ prog.name_resolution -> prog.memo_cache { strength: recommended }
+
+OCCURS pat.key_value_table { T = prog.environment, K = prog.var_name, V = prog.expression }
+OCCURS pat.key_value_table { T = prog.memo_cache, K = prog.var_name, V = prog.expression }
+OCCURS pat.lookup_transform { M = prog.name_resolution, T = prog.environment, U = prog.expression }
+
+# Le transfert sur un second motif : consulter une structure puis agir sur ce
+# qu'on traite. C'est le même geste à la couche réseau et dans un interpréteur,
+# et c'est maintenant vérifiable, pas seulement affirmé.
+ALIGN prog.name_resolution ~analogous net.forwarding via pat.lookup_transform {
+  why: "consulter une table pour décider quoi faire de ce qu'on tient" }
+ALIGN prog.memo_cache ~analogous net.dns_cache via pat.key_value_table {
+  why: "garder une réponse pour ne pas refaire le trajet" }
+
+# Deux analogies qui semblaient évidentes et que le compilateur a refusées, à
+# juste titre. Elles sont gardées ici en commentaire parce qu'elles disent
+# quelque chose du modèle :
+#
+# - « résolution de nom » et « résolution DNS » : toutes deux consultent une
+#   table, mais la résolution DNS ne déclare pas ce qu'elle TRANSFORME. Pour
+#   que l'analogie existe il faudrait écrire la question et la réponse DNS
+#   comme des unités de données. Le travail est identifié, il n'est pas fait.
+#
+# - « pointeur » et « adresse IPv4 » : l'intuition est bonne — une valeur qui
+#   ne sert qu'à en atteindre une autre — mais aucun des deux ne remplit la
+#   même variable d'un motif déclaré. Une analogie qui ne tient que par
+#   l'intuition n'entre pas dans la base : c'est exactement la règle que le
+#   projet s'est donnée.

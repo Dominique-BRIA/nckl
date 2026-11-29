@@ -1,0 +1,308 @@
+# TOUR 4 — IPv6, sous-réseaux, et les deux grandes familles de routage.
+#
+# Le point à faire voir ici : IPv6 n'est pas « IPv4 en plus grand ». Les deux
+# protocoles remplissent la même place dans les mêmes motifs, et c'est
+# justement pour cela qu'on peut les comparer champ par champ.
+
+SOURCE rfc.8200 { type: rfc ref: "RFC 8200" title: "Internet Protocol, Version 6 (IPv6) Specification" }
+SOURCE rfc.4291 { type: rfc ref: "RFC 4291" title: "IP Version 6 Addressing Architecture" }
+SOURCE rfc.2328 { type: rfc ref: "RFC 2328" title: "OSPF Version 2" }
+SOURCE rfc.4271 { type: rfc ref: "RFC 4271" title: "A Border Gateway Protocol 4 (BGP-4)" }
+SOURCE rfc.1918 { type: rfc ref: "RFC 1918" title: "Address Allocation for Private Internets" }
+
+# ---------------------------------------------------------------- découpage
+NOTION net.subnet : net.network {
+  name: "Sous-réseau"
+  definition: "Partie d'un réseau dont toutes les interfaces partagent le même préfixe : elles se joignent directement, sans routeur."
+  level: introductory
+  layer = [network]
+  source: [rfc.791]
+}
+
+NOTION net.autonomous_system : net.network {
+  name: "Système autonome"
+  alias: ["AS"]
+  definition: "Ensemble de réseaux sous une même autorité, qui présente au reste de l'Internet une politique de routage unique."
+  level: advanced
+  layer = [network]
+  source: [rfc.4271]
+}
+
+NOTION net.subnet_mask : net.identifier {
+  name: "Masque de sous-réseau"
+  definition: "Suite de 32 bits où les bits à un marquent la partie réseau de l'adresse ; ce qui reste désigne l'hôte."
+  level: introductory
+  size_bits = 32
+  scope = network
+  designates -> net.subnet
+  source: [rfc.791]
+}
+
+NOTION net.as_number : net.identifier {
+  name: "Numéro de système autonome"
+  alias: ["ASN"]
+  definition: "Entier de 32 bits qui désigne un système autonome dans le routage entre opérateurs."
+  level: advanced
+  size_bits = 32
+  scope = global
+  designates -> net.autonomous_system
+  source: [rfc.4271]
+}
+
+NOTION net.router_id : net.identifier {
+  name: "Identifiant de routeur"
+  definition: "Valeur de 32 bits qui désigne un routeur de façon stable à l'intérieur d'un domaine de routage, indépendamment de ses interfaces."
+  level: advanced
+  size_bits = 32
+  scope = network
+  designates -> net.router
+  source: [rfc.2328]
+}
+
+# ---------------------------------------------------------------- IPv6
+NOTION net.ipv6 : net.protocol {
+  name: "IPv6"
+  alias: ["Internet Protocol version 6"]
+  definition: "Protocole de la couche réseau qui remplace IPv4 : adresses de 128 bits, en-tête de taille fixe, pas de fragmentation par les routeurs."
+  level: intermediate
+  layer = [network]
+  connection_oriented = false
+  reliable = false
+  encapsulates -> net.transport_pdu
+  produces -> net.ipv6_packet
+  uses -> net.ipv6_address
+  source: [rfc.8200]
+}
+
+NOTION net.ipv6_packet : net.data_unit {
+  name: "Paquet IPv6"
+  definition: "Unité de données d'IPv6 : un en-tête fixe de 40 octets, d'éventuels en-têtes d'extension, puis la charge utile."
+  level: intermediate
+  grain = unit
+  layer = [network]
+  source: [rfc.8200]
+}
+
+NOTION net.ipv6_src : net.data_unit {
+  name: "Champ adresse source IPv6"
+  grain = field
+  size_bits = 128
+  part_of -> net.ipv6_packet
+  carries -> net.ipv6_address
+  source: [rfc.8200]
+}
+NOTION net.ipv6_dst : net.data_unit {
+  name: "Champ adresse destination IPv6"
+  grain = field
+  size_bits = 128
+  part_of -> net.ipv6_packet
+  carries -> net.ipv6_address
+  source: [rfc.8200]
+}
+NOTION net.ipv6_hop_limit : net.data_unit {
+  name: "Champ limite de sauts IPv6"
+  definition: "Compteur décrémenté à chaque routeur traversé ; à zéro, le paquet est jeté. C'est le même rôle que la durée de vie d'IPv4."
+  grain = field
+  size_bits = 8
+  part_of -> net.ipv6_packet
+  source: [rfc.8200]
+}
+NOTION net.ipv6_next_header : net.data_unit {
+  name: "Champ en-tête suivant IPv6"
+  grain = field
+  size_bits = 8
+  part_of -> net.ipv6_packet
+  source: [rfc.8200]
+}
+NOTION net.ipv6_payload : net.data_unit {
+  name: "Charge utile IPv6"
+  grain = field
+  part_of -> net.ipv6_packet
+  carries -> net.transport_pdu
+  source: [rfc.8200]
+}
+
+# ---------------------------------------------------------------- grandeurs du routage
+NOTION net.link_cost : net.property {
+  name: "Coût de lien"
+  alias: ["métrique"]
+  definition: "Nombre attaché à une interface, qui dit combien il en coûte d'emprunter ce lien ; le plus court chemin est celui dont la somme des coûts est la plus faible."
+  level: advanced
+  unit = "sans unité"
+  qualifies -> net.network_interface
+  source: [rfc.2328]
+}
+
+NOTION net.hop_count : net.property {
+  name: "Nombre de sauts"
+  definition: "Nombre de routeurs traversés entre la source et la destination."
+  level: introductory
+  unit = "saut"
+  qualifies -> net.ip_packet
+  source: [rfc.1812]
+}
+
+# ---------------------------------------------------------------- structures
+NOTION net.link_state_db : net.structure {
+  name: "Base d'états de liens"
+  definition: "Carte du réseau que tous les routeurs d'une même zone possèdent à l'identique : qui est voisin de qui, et à quel coût."
+  level: advanced
+  layer = [network]
+  has_key -> net.router_id
+  has_value -> net.link_cost
+  source: [rfc.2328]
+}
+
+NOTION net.bgp_table : net.structure {
+  name: "Table BGP"
+  definition: "Structure qui associe à chaque préfixe annoncé la suite des systèmes autonomes à traverser pour l'atteindre."
+  level: advanced
+  layer = [network]
+  has_key -> net.ip_prefix
+  has_value -> net.as_number
+  source: [rfc.4271]
+}
+
+# ---------------------------------------------------------------- mécanismes
+NOTION net.shortest_path : net.mechanism {
+  name: "Calcul du plus court chemin"
+  definition: "Opération qui part de la base d'états de liens et calcule, pour chaque destination, le chemin de coût total minimal."
+  level: advanced
+  layer = [network]
+  consults -> net.link_state_db
+  updates -> net.routing_table
+  source: [rfc.2328]
+}
+
+NOTION net.path_selection : net.mechanism {
+  name: "Choix de route BGP"
+  definition: "Opération qui compare les routes annoncées pour un même préfixe et retient une seule route, selon la politique de l'opérateur avant la longueur du chemin."
+  level: advanced
+  layer = [network]
+  consults -> net.bgp_table
+  updates -> net.routing_table
+  source: [rfc.4271]
+}
+
+NOTION net.longest_prefix_match : net.mechanism {
+  name: "Correspondance du préfixe le plus long"
+  definition: "Règle de lecture de la table de routage : parmi les préfixes qui contiennent l'adresse cherchée, c'est le plus précis qui gagne."
+  level: intermediate
+  layer = [network]
+  consults -> net.routing_table
+  source: [rfc.1812]
+}
+
+# ---------------------------------------------------------------- protocoles de routage
+NOTION net.ospf : net.protocol {
+  name: "OSPF"
+  alias: ["Open Shortest Path First"]
+  definition: "Protocole de routage interne : chaque routeur annonce ses liens, tous reconstruisent la même carte, puis chacun calcule ses plus courts chemins."
+  level: advanced
+  layer = [network]
+  connection_oriented = false
+  reliable = true
+  implements -> net.shortest_path
+  updates -> net.link_state_db
+  uses -> net.router_id
+  source: [rfc.2328]
+}
+
+NOTION net.bgp : net.protocol {
+  name: "BGP"
+  alias: ["Border Gateway Protocol"]
+  definition: "Protocole de routage entre systèmes autonomes : on n'y annonce pas des coûts mais des chemins, et le choix obéit d'abord à des politiques."
+  level: advanced
+  layer = [network]
+  connection_oriented = true
+  reliable = true
+  implements -> net.path_selection
+  updates -> net.bgp_table
+  uses -> net.as_number
+  source: [rfc.4271]
+}
+
+# ---------------------------------------------------------------- événements
+NOTION net.link_failure : net.event {
+  name: "Panne de lien"
+  definition: "Perte d'un lien entre deux routeurs, qui rend fausses toutes les routes qui l'empruntaient."
+  level: intermediate
+  triggers -> net.shortest_path
+  source: [rfc.2328]
+}
+
+NOTION net.routing_loop : net.event {
+  name: "Boucle de routage"
+  definition: "Situation où deux routeurs se renvoient le même paquet ; contrairement à la couche liaison, la durée de vie finit par y mettre un terme."
+  level: intermediate
+  causes -> net.ttl_expiry
+  source: [rfc.1812]
+}
+
+NOTION net.ttl_expiry : net.event {
+  name: "Expiration de la durée de vie"
+  definition: "Instant où le compteur de durée de vie d'un paquet atteint zéro : le routeur jette le paquet et prévient la source."
+  level: intermediate
+  source: [rfc.791]
+}
+
+NOTION net.convergence : net.event {
+  name: "Convergence"
+  definition: "Moment où tous les routeurs ont de nouveau la même vue du réseau après un changement ; avant lui, les boucles sont possibles."
+  level: advanced
+  caused_by -> net.link_failure
+  source: [rfc.2328]
+}
+
+# ---------------------------------------------------------------- prérequis
+PREREQ net.ipv4_address -> net.subnet_mask
+PREREQ net.subnet_mask -> net.subnet
+PREREQ net.ipv4 -> net.ipv6 { strength: recommended
+  why: "IPv6 se comprend par ce qu'il change à IPv4" }
+PREREQ net.ipv6_address -> net.ipv6
+PREREQ net.ipv6 -> net.ipv6_packet
+PREREQ net.routing_table -> net.longest_prefix_match
+PREREQ net.route_computation -> net.ospf
+PREREQ net.link_cost -> net.link_state_db
+PREREQ net.link_state_db -> net.shortest_path
+PREREQ net.shortest_path -> net.ospf
+PREREQ net.autonomous_system -> net.bgp
+PREREQ net.as_number -> net.bgp_table
+PREREQ net.bgp_table -> net.path_selection
+PREREQ net.ospf -> net.bgp { strength: recommended
+  why: "le routage interne éclaire par contraste le routage entre opérateurs" }
+
+# ---------------------------------------------------------------- motifs
+OCCURS pat.key_value_table { T = net.bgp_table, K = net.ip_prefix, V = net.as_number }
+OCCURS pat.key_value_table { T = net.link_state_db, K = net.router_id, V = net.link_cost }
+# Pas d occurrence de pat.lookup_transform ici : la correspondance de prefixe
+# CHOISIT une route, elle ne transforme pas le paquet. C est l acheminement qui
+# le fait, et il a deja son occurrence dans le tour 1.
+OCCURS pat.timeout_action { E = net.link_failure, M = net.shortest_path, T = net.routing_table }
+
+# IPv4 et IPv6 ne sont pas analogues : ce sont deux protocoles de même nature
+# qui font le même travail. L'alignement juste est l'équivalence de rôle, et le
+# compilateur rappellera qu'une vraie équivalence se fusionnerait — ici ce sont
+# bien deux notions distinctes qu'un cours oppose.
+OCCURS pat.header_field { P = net.ipv4, U = net.ip_packet, F = net.ipv4_ttl }
+OCCURS pat.header_field { P = net.ipv4, U = net.ip_packet, F = net.ipv4_payload }
+OCCURS pat.header_field { P = net.ipv6, U = net.ipv6_packet, F = net.ipv6_hop_limit }
+OCCURS pat.header_field { P = net.ipv6, U = net.ipv6_packet, F = net.ipv6_src }
+OCCURS pat.header_field { P = net.ipv6, U = net.ipv6_packet, F = net.ipv6_payload }
+OCCURS pat.header_field { P = net.tcp, U = net.tcp_segment, F = net.tcp_payload }
+
+ALIGN net.ipv6_hop_limit ~analogous net.ipv4_ttl via pat.header_field {
+  why: "même place dans l en-tête, même rôle : borner la vie du paquet" }
+ALIGN net.ipv6_payload ~analogous net.ipv4_payload via pat.header_field {
+  why: "la charge utile des deux versions porte la meme unite de transport" }
+
+# Les champs d'adresse se répondent d'une version à l'autre : même place dans
+# l'en-tête, même rôle. C'est le transfert le plus immédiat du domaine.
+OCCURS pat.header_field { P = net.ipv4, U = net.ip_packet, F = net.ipv4_src }
+OCCURS pat.header_field { P = net.ipv4, U = net.ip_packet, F = net.ipv4_dst }
+OCCURS pat.header_field { P = net.ipv6, U = net.ipv6_packet, F = net.ipv6_dst }
+
+ALIGN net.ipv6_src ~analogous net.ipv4_src via pat.header_field {
+  why: "l'adresse de l'émetteur, au même endroit, sur 128 bits au lieu de 32" }
+ALIGN net.ipv6_dst ~analogous net.ipv4_dst via pat.header_field {
+  why: "l'adresse du destinataire, au même endroit, sur 128 bits au lieu de 32" }

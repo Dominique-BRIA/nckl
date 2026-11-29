@@ -68,12 +68,29 @@ class Generator:
             "kind": kind,
             "prompt": prompt,
             "hint": hint,
-            "choices": [{"text": self.name(o) if o in self.m.entities else str(o),
-                         "value": o, "correct": o == correct} for o in options],
+            "choices": self.labelled(options, correct),
             "answer": correct,
             "why": why,
             "notions": sorted(set(notions)),
         }
+
+    def labelled(self, options: list, correct: str) -> list:
+        """Étiquette les choix, en levant les homonymes entre domaines.
+
+        « Résolution de nom » existe en réseau et en programmation : deux choix
+        portant le même texte rendent la question insoluble, même pour qui sait
+        la réponse. Quand un libellé revient, chacun reçoit son domaine.
+        """
+        names = [self.name(o) if o in self.m.entities else str(o) for o in options]
+        doubles = {n for n in names if names.count(n) > 1}
+        out = []
+        for o, n in zip(options, names):
+            if n in doubles and o in self.m.entities:
+                dom = self.m.entities[o].domain
+                label = self.m.domains[dom].label if dom in self.m.domains else dom
+                n = f"{n} ({label})"
+            out.append({"text": n, "value": o, "correct": o == correct})
+        return out
 
     # ------------------------------------------------------------ par nature
     def g_nature(self):
@@ -283,8 +300,7 @@ class Generator:
                     "prompt": (f"« {h.hint or 'ce mot'} » désigne plusieurs choses. "
                                f"Laquelle appartient à « {fam.label} » ?"),
                     "hint": "Le mot ne suffit pas : c'est la famille qui tranche.",
-                    "choices": [{"text": self.name(o), "value": o, "correct": o == target}
-                                for o in options],
+                    "choices": self.labelled(options, target),
                     "answer": target,
                     "why": (f"« {self.name(target)} » est de la famille « {fam.label} ». "
                             "Les autres portent le même libellé dans une autre famille."),

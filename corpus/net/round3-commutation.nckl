@@ -1,0 +1,263 @@
+# TOUR 3 — Commutation, réseaux locaux virtuels et arbre couvrant.
+#
+# Ce tour ajoute une famille au domaine (« Réseaux et domaines ») : le noyau
+# accueille la nouveauté sans changer, c'est le but. Il ajoute aussi la
+# deuxième table clé-valeur du réseau, ce qui rend l'analogie avec la
+# programmation plus solide qu'avec un seul exemple.
+
+SOURCE ieee.802.1q { type: standard ref: "IEEE 802.1Q"
+                     title: "Bridges and Bridged Networks (VLAN)" }
+SOURCE ieee.802.1d { type: standard ref: "IEEE 802.1D"
+                     title: "MAC Bridges (Spanning Tree Protocol)" }
+
+# ---------------------------------------------------------------- réseaux et domaines
+FAMILY net.network : entity "Réseaux et domaines" {
+  question: "Où s'arrête-t-il, qui en fait partie, quel trafic y circule et jusqu'où va-t-il ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+
+NOTION net.lan : net.network {
+  name: "Réseau local"
+  alias: ["LAN"]
+  definition: "Ensemble d'équipements reliés par un même support de niveau liaison, qui se joignent sans passer par un routeur."
+  level: introductory
+  layer = [link]
+  source: [ieee.802.3]
+}
+
+NOTION net.broadcast_domain : net.network {
+  name: "Domaine de diffusion"
+  definition: "Ensemble des interfaces qu'une trame de diffusion atteint sans traverser de routeur ; un commutateur ne le découpe pas, un routeur si."
+  level: intermediate
+  layer = [link]
+  source: [ieee.802.1q]
+}
+
+NOTION net.collision_domain : net.network {
+  name: "Domaine de collision"
+  definition: "Ensemble des interfaces dont les transmissions simultanées se perturbent ; chaque port d'un commutateur en forme un à lui seul."
+  level: intermediate
+  layer = [physical, link]
+  source: [ieee.802.3]
+}
+
+NOTION net.vlan : net.network {
+  name: "Réseau local virtuel"
+  alias: ["VLAN"]
+  definition: "Découpage logique d'un même équipement physique en plusieurs domaines de diffusion indépendants, sans changer le câblage."
+  level: intermediate
+  layer = [link]
+  is_a -> net.broadcast_domain
+  source: [ieee.802.1q]
+}
+
+# ---------------------------------------------------------------- équipements
+NOTION net.switch : net.actor {
+  name: "Commutateur"
+  alias: ["switch"]
+  definition: "Équipement de la couche liaison qui reçoit une trame sur un port et ne la réexpédie que sur le port menant au destinataire, d'après la table de commutation."
+  level: introductory
+  layer = [link]
+  consults -> net.switching_table
+  uses -> net.mac_address
+  source: [ieee.802.3]
+}
+
+NOTION net.router : net.actor {
+  name: "Routeur"
+  definition: "Équipement de la couche réseau qui relie plusieurs réseaux et choisit, pour chaque paquet, l'interface de sortie d'après la table de routage."
+  level: introductory
+  layer = [network]
+  consults -> net.routing_table
+  uses -> net.ipv4_address
+  source: [rfc.1812]
+}
+
+# ---------------------------------------------------------------- identifiants
+NOTION net.vlan_id : net.identifier {
+  name: "Identifiant de VLAN"
+  alias: ["VID"]
+  definition: "Entier de 12 bits transporté dans la trame, qui dit à quel réseau local virtuel elle appartient."
+  level: intermediate
+  size_bits = 12
+  scope = link
+  designates -> net.vlan
+  source: [ieee.802.1q]
+}
+
+NOTION net.bridge_id : net.identifier {
+  name: "Identifiant de pont"
+  definition: "Valeur de 64 bits formée d'une priorité et d'une adresse MAC, qui classe les commutateurs entre eux pour désigner la racine de l'arbre couvrant."
+  level: advanced
+  size_bits = 64
+  scope = link
+  designates -> net.switch
+  source: [ieee.802.1d]
+}
+
+# ---------------------------------------------------------------- unités de données
+NOTION net.dot1q_tag : net.data_unit {
+  name: "Étiquette 802.1Q"
+  definition: "Champ de 32 bits inséré dans la trame Ethernet, qui porte l'identifiant de VLAN et une priorité."
+  level: intermediate
+  grain = field
+  size_bits = 32
+  part_of -> net.ethernet_frame
+  carries -> net.vlan_id
+  source: [ieee.802.1q]
+}
+
+NOTION net.bpdu : net.data_unit {
+  name: "Unité de données de pont"
+  alias: ["BPDU"]
+  definition: "Petite trame que les commutateurs s'échangent pour comparer leurs identifiants de pont et construire l'arbre couvrant."
+  level: advanced
+  grain = unit
+  layer = [link]
+  carries -> net.bridge_id
+  source: [ieee.802.1d]
+}
+
+# ---------------------------------------------------------------- structures
+NOTION net.switching_table : net.structure {
+  name: "Table de commutation"
+  alias: ["table MAC", "table de commutation par adresse"]
+  definition: "Structure qui associe chaque adresse MAC apprise au port par lequel elle a été vue ; elle évite d'inonder tous les ports."
+  level: introductory
+  layer = [link]
+  has_key -> net.mac_address
+  has_value -> net.switch_port
+  source: [ieee.802.3]
+}
+
+NOTION net.spanning_tree : net.structure {
+  name: "Arbre couvrant"
+  definition: "État partagé qui désigne un commutateur racine et, pour chaque autre, le port qui mène vers elle ; les ports restants sont bloqués."
+  level: advanced
+  layer = [link]
+  has_key -> net.bridge_id
+  has_value -> net.switch_port
+  source: [ieee.802.1d]
+}
+
+# ---------------------------------------------------------------- mécanismes
+NOTION net.mac_learning : net.mechanism {
+  name: "Apprentissage d'adresses"
+  definition: "Opération qui remplit la table de commutation toute seule : à chaque trame reçue, l'adresse source et le port d'arrivée sont notés."
+  level: introductory
+  layer = [link]
+  updates -> net.switching_table
+  source: [ieee.802.3]
+}
+
+NOTION net.switch_forwarding : net.mechanism {
+  name: "Commutation de trame"
+  definition: "Opération qui cherche l'adresse destination dans la table de commutation et réexpédie la trame sur le seul port trouvé."
+  level: introductory
+  layer = [link]
+  consults -> net.switching_table
+  transforms -> net.ethernet_frame
+  source: [ieee.802.3]
+}
+
+NOTION net.flooding : net.mechanism {
+  name: "Inondation"
+  definition: "Opération de repli : quand la destination est inconnue de la table, la trame est recopiée sur tous les ports sauf celui d'arrivée."
+  level: intermediate
+  layer = [link]
+  consults -> net.switching_table
+  transforms -> net.ethernet_frame
+  source: [ieee.802.3]
+}
+
+NOTION net.root_election : net.mechanism {
+  name: "Élection du pont racine"
+  definition: "Opération par laquelle les commutateurs comparent leurs identifiants de pont et retiennent le plus petit comme racine de l'arbre couvrant."
+  level: advanced
+  layer = [link]
+  updates -> net.spanning_tree
+  source: [ieee.802.1d]
+}
+
+NOTION net.port_blocking : net.mechanism {
+  name: "Blocage de port"
+  definition: "Opération qui met hors service les ports n'appartenant pas à l'arbre couvrant, pour qu'aucune boucle ne subsiste."
+  level: advanced
+  layer = [link]
+  consults -> net.spanning_tree
+  source: [ieee.802.1d]
+}
+
+# ---------------------------------------------------------------- protocoles
+NOTION net.dot1q : net.protocol {
+  name: "802.1Q"
+  alias: ["marquage de VLAN"]
+  definition: "Norme qui ajoute une étiquette à la trame Ethernet pour faire voyager plusieurs réseaux locaux virtuels sur un même lien."
+  level: intermediate
+  layer = [link]
+  connection_oriented = false
+  reliable = false
+  uses -> net.vlan_id
+  source: [ieee.802.1q]
+}
+
+NOTION net.stp : net.protocol {
+  name: "STP"
+  alias: ["Spanning Tree Protocol", "protocole d'arbre couvrant"]
+  definition: "Protocole qui bloque juste assez de liens pour qu'il ne reste aucune boucle entre commutateurs, tout en gardant le réseau connexe."
+  level: advanced
+  layer = [link]
+  connection_oriented = false
+  reliable = false
+  implements -> net.root_election, net.port_blocking
+  produces -> net.bpdu
+  updates -> net.spanning_tree
+  source: [ieee.802.1d]
+}
+
+# ---------------------------------------------------------------- événements
+NOTION net.switching_loop : net.event {
+  name: "Boucle de commutation"
+  definition: "Situation où deux chemins relient les mêmes commutateurs : une trame de diffusion y tourne sans fin, car la couche liaison n'a pas de durée de vie."
+  level: advanced
+  causes -> net.broadcast_storm
+  source: [ieee.802.1d]
+}
+
+NOTION net.broadcast_storm : net.event {
+  name: "Tempête de diffusion"
+  definition: "Saturation du réseau par des trames de diffusion qui se multiplient dans une boucle jusqu'à rendre le réseau inutilisable."
+  level: advanced
+  triggers -> net.root_election
+  source: [ieee.802.1d]
+}
+
+# ---------------------------------------------------------------- prérequis
+PREREQ net.mac_address -> net.switching_table
+PREREQ net.switching_table -> net.mac_learning
+PREREQ net.switching_table -> net.switch_forwarding
+PREREQ net.switch_forwarding -> net.flooding { strength: recommended
+  why: "l'inondation est le cas où la commutation ne trouve rien" }
+PREREQ net.ethernet_frame -> net.switch
+PREREQ net.switch -> net.vlan { strength: recommended }
+PREREQ net.broadcast_domain -> net.vlan
+PREREQ net.vlan -> net.vlan_id
+PREREQ net.vlan_id -> net.dot1q
+PREREQ net.switching_loop -> net.stp
+PREREQ net.stp -> net.root_election
+PREREQ net.ipv4_address -> net.router { strength: recommended }
+
+# ---------------------------------------------------------------- motifs
+OCCURS pat.key_value_table { T = net.switching_table, K = net.mac_address, V = net.switch_port }
+OCCURS pat.key_value_table { T = net.spanning_tree, K = net.bridge_id, V = net.switch_port }
+OCCURS pat.lookup_transform { M = net.switch_forwarding, T = net.switching_table, U = net.ethernet_frame }
+OCCURS pat.lookup_transform { M = net.flooding, T = net.switching_table, U = net.ethernet_frame }
+
+# L'analogie manquait : le cache ARP et la table des symboles remplissent la
+# même variable du même motif, et personne ne l'avait écrit.
+ALIGN net.arp_cache ~analogous prog.symbol_table via pat.key_value_table {
+  why: "une clé connue de l'appelant mène à une adresse qu'il ne connaît pas" }
+ALIGN net.switching_table ~analogous prog.symbol_table via pat.key_value_table {
+  why: "même recherche par clé, à la couche liaison" }
+ALIGN net.switch_port ~analogous prog.address via pat.key_value_table {
+  why: "la valeur rendue par la table désigne où aller" }

@@ -39,7 +39,13 @@ NOTION net.tcp_port : net.identifier {
 
 NOTION net.ip_prefix : net.identifier {
   name: "Préfixe IP"
-  status: stub
+  alias: ["préfixe", "route"]
+  definition: "Adresse accompagnée d'une longueur, qui désigne non pas une interface mais tout un ensemble d'adresses : c'est ce qui sert de clé à la table de routage."
+  level: intermediate
+  size_bits = 32
+  scope = network
+  designates -> net.subnet
+  source: [rfc.791]
 }
 
 # ---------------------------------------------------------------- points de connexion et supports
@@ -55,13 +61,19 @@ NOTION net.network_interface : net.connection_point {
 NOTION net.switch_port : net.connection_point {
   name: "Port de commutateur"
   alias: ["port"]
-  status: stub
+  definition: "Prise d'un commutateur : elle forme à elle seule un domaine de collision, et c'est elle que la table de commutation associe à une adresse MAC."
+  level: introductory
+  layer = [physical, link]
+  source: [ieee.802.3]
 }
 
 NOTION net.physical_port : net.connection_point {
   name: "Port physique"
   alias: ["port"]
-  status: stub
+  definition: "Connecteur matériel sur lequel on branche un câble ; le mot « port » en désigne ici l'objet, pas un numéro."
+  level: introductory
+  layer = [physical]
+  source: [ieee.802.3]
 }
 
 HOMONYM [net.tcp_port, net.switch_port, net.physical_port] { hint: "port" }
@@ -69,7 +81,9 @@ HOMONYM [net.tcp_port, net.switch_port, net.physical_port] { hint: "port" }
 NOTION net.lan_segment : net.medium {
   name: "Segment de réseau local"
   alias: ["segment"]
-  status: stub
+  definition: "Portion de support partagée par plusieurs interfaces, où les transmissions simultanées se perturbent. Rien à voir avec le segment TCP, qui est une unité de données."
+  level: introductory
+  source: [ieee.802.3]
 }
 
 # ---------------------------------------------------------------- unités de données
@@ -153,6 +167,22 @@ NOTION net.ip_packet : net.data_unit {
   layer = [network]
   source: [rfc.791]
 }
+NOTION net.ipv4_src : net.data_unit {
+  name: "Champ adresse source IPv4"
+  grain = field
+  size_bits = 32
+  part_of -> net.ip_packet
+  carries -> net.ipv4_address
+  source: [rfc.791]
+}
+NOTION net.ipv4_dst : net.data_unit {
+  name: "Champ adresse destination IPv4"
+  grain = field
+  size_bits = 32
+  part_of -> net.ip_packet
+  carries -> net.ipv4_address
+  source: [rfc.791]
+}
 NOTION net.ipv4_ttl : net.data_unit {
   name: "Champ durée de vie IPv4 (TTL)"
   grain = field
@@ -217,7 +247,28 @@ NOTION net.eth_fcs : net.data_unit {
 
 NOTION net.arp_message : net.data_unit {
   name: "Message ARP"
-  status: stub
+  definition: "Unité de données d'ARP : une requête qui demande « qui a cette adresse IPv4 ? », ou la réponse qui donne l'adresse MAC correspondante."
+  level: intermediate
+  grain = unit
+  layer = [link, network]
+  source: [rfc.826]
+}
+
+NOTION net.arp_target_ip : net.data_unit {
+  name: "Champ adresse IPv4 demandée"
+  grain = field
+  size_bits = 32
+  part_of -> net.arp_message
+  carries -> net.ipv4_address
+  source: [rfc.826]
+}
+NOTION net.arp_sender_mac : net.data_unit {
+  name: "Champ adresse MAC de l'émetteur"
+  grain = field
+  size_bits = 48
+  part_of -> net.arp_message
+  carries -> net.mac_address
+  source: [rfc.826]
 }
 
 # ---------------------------------------------------------------- protocoles
@@ -266,7 +317,12 @@ NOTION net.arp : net.protocol {
 
 NOTION net.ethernet_phy : net.protocol {
   name: "Couches physiques Ethernet"
-  status: stub
+  definition: "Les variantes physiques d'Ethernet — cuivre, fibre, débits — qui changent le signal et la portée sans toucher au format de la trame."
+  level: intermediate
+  layer = [physical]
+  connection_oriented = false
+  reliable = false
+  source: [ieee.802.3]
 }
 
 # ---------------------------------------------------------------- mécanismes
@@ -282,7 +338,12 @@ NOTION net.retransmission : net.mechanism {
 
 NOTION net.flow_control : net.mechanism {
   name: "Contrôle de flux TCP"
-  status: stub
+  alias: ["contrôle de flux"]
+  definition: "Opération par laquelle le récepteur annonce dans chaque segment la place qui reste dans son tampon, pour que l'émetteur ne l'inonde pas."
+  level: intermediate
+  layer = [transport]
+  transforms -> net.tcp_segment
+  source: [rfc.9293]
 }
 
 NOTION net.forwarding : net.mechanism {
@@ -310,7 +371,10 @@ HOMONYM [net.forwarding, net.route_computation] { hint: "routage" }
 
 NOTION net.ethernet_access : net.mechanism {
   name: "Méthode d'accès au support Ethernet"
-  status: stub
+  definition: "Opération qui décide quand émettre sur un support partagé : écouter, émettre, détecter la collision et réessayer. Sur un lien commuté en duplex intégral, elle ne sert plus."
+  level: intermediate
+  layer = [link]
+  source: [ieee.802.3]
 }
 
 # ---------------------------------------------------------------- structures
