@@ -54,3 +54,24 @@ FAMILY net.event : event "Événements et anomalies" {
   question: "Quelle est la cause, le symptôme, la détection, la conséquence ?"
   attrs: { }
 }
+
+# --- Familles venues du cours d'administration des réseaux (4GI 2026).
+# Elles existent parce qu'un vrai cours a buté dessus : ni un protocole, ni un
+# mécanisme ne décrivent honnêtement une architecture, un organisme de
+# normalisation ou une pratique d'exploitation. Chacune a sa propre question
+# d'identité, ce qui est le critère (décision D3).
+
+FAMILY net.architecture : rule "Architectures et modèles" {
+  question: "Quelles parties sépare-t-elle, quelles interfaces pose-t-elle entre elles, et quel problème d'échelle cela résout-il ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+
+FAMILY net.organisation : entity "Organismes de normalisation" {
+  question: "Qui en est membre, que normalise-t-il, et quelle est la portée de ses textes ?"
+  attrs: { }
+}
+
+FAMILY net.practice : rule "Pratiques d'exploitation" {
+  question: "Quel problème d'exploitation vise-t-elle, qui la met en œuvre, à quel moment, et à quoi voit-on qu'elle marche ?"
+  attrs: { }
+}

@@ -1,0 +1,12 @@
+# Déclarer le prérequis comme acquis supposé lève l'erreur : c'est le choix
+# d'un enseignant qui sait à qui il parle.
+NOTION net.base : net.identifier { name: "Base" source: [rfc.1] designates -> net.chose }
+NOTION net.avance : net.identifier { name: "Avancé" source: [rfc.1] designates -> net.chose }
+NOTION net.chose : net.connection_point { name: "Chose" source: [rfc.1] }
+PREREQ net.base -> net.avance
+
+COURS net.c1 "Cours d'essai" {
+  objectif: ["Montrer que l'acquis supposé lève la contrainte"]
+  acquis_supposes -> net.base
+  SEANCE "Unique" { enseigne -> net.avance  revoit -> net.base }
+}

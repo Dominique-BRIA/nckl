@@ -18,6 +18,7 @@ start: statement*
           | machine_decl
           | homonym_decl
           | tags_decl
+          | course_decl
 
 nature_decl: "NATURE" ID STRING
 domain_decl: "DOMAIN" ID STRING
@@ -33,6 +34,24 @@ align_decl: "ALIGN" ID KIND ID ("via" ID)? ("{" field* "}")?
 machine_decl: "MACHINE" ID "for" ID "{" machine_item* "}"
 homonym_decl: "HOMONYM" "[" id_list "]" ("{" field* "}")?
 tags_decl: "TAGS" id_list
+
+// Un COURS mobilise des notions déjà écrites, dans SON ordre d'exposition, qui
+// n'est pas celui des prérequis : un enseignant part souvent d'un exemple puis
+// généralise. Le compilateur vérifie la compatibilité, il n'impose pas la
+// topologie. Les mots-clés de cette couche sont en français : elle s'adresse
+// aux enseignants, alors que la couche scientifique partage son vocabulaire
+// avec RDF.
+// Une SEANCE est une unité d'emploi du temps : un titre, une durée, un rang.
+// Une SCENE est une unité pédagogique : une situation concrète qui mobilise des
+// notions (« un PC envoie une page web à un serveur »). Les scènes sont
+// facultatives : un cours peut se décrire au grain du chapitre, et se raffiner
+// ensuite sans rien réécrire.
+course_decl: "COURS" ID STRING "{" course_item* "}"
+?course_item: field | link | session_decl
+session_decl: "SEANCE" STRING "{" session_item* "}"
+?session_item: field | link | scene_decl
+scene_decl: "SCENE" STRING "{" scene_item* "}"
+?scene_item: field | link
 
 ?notion_item: field | attr_assign | link
 field: ID ":" value

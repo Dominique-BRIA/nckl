@@ -1,0 +1,14 @@
+# Quatre incohérences qu'un cours peut contenir sans qu'on les voie à la lecture.
+NOTION net.un : net.identifier { name: "Un" source: [rfc.1] designates -> net.chose }
+NOTION net.deux : net.identifier { name: "Deux" source: [rfc.1] designates -> net.chose }
+NOTION net.ebauche : net.identifier { name: "Ébauche" status: stub }
+NOTION net.chose : net.connection_point { name: "Chose" source: [rfc.1] }
+
+COURS net.c1 "Cours d'essai" {           # !W1401 "objectif"
+  acquis_supposes -> net.un
+  SEANCE "Première" {
+    enseigne -> net.un, net.ebauche      # !R14.stub  # !R14.assumed_taught "Un"
+    revoit -> net.deux                   # !R14.revisit "Deux"
+  }
+  SEANCE "Vide" { }                      # !R14.session_empty
+}

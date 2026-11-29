@@ -148,6 +148,86 @@ class Homonym:
     file: str
 
 
+@dataclass
+class Scene:
+    """Une situation concrète qui mobilise des notions déjà écrites.
+
+    « Un PC envoie une page web à un serveur » mobilise l'adresse IP, le port,
+    le segment TCP et la retransmission. La scène ne redéfinit rien : elle
+    renvoie aux notions. C'est le grain où le cours enseigne vraiment.
+    """
+    title: str
+    index: int
+    mobilises: list
+    question: str | None      # la question que la scène pose à l'apprenant
+    summary: str | None
+    locator: str | None
+    line: int
+    file: str
+    line_of: dict = field(default_factory=dict)   # « mobilise » -> sa ligne
+
+
+@dataclass
+class Session:
+    """Une séance : l'unité d'emploi du temps. Elle contient des scènes."""
+    title: str
+    index: int                # rang dans le cours, à partir de 1
+    minutes: int | None
+    objectives: list
+    summary: str | None
+    teaches: list             # notions exposées pour la première fois
+    revisits: list            # notions reprises, déjà vues
+    scenes: list
+    locator: str | None       # où la trouver dans le support (pages, section)
+    line: int
+    file: str
+    line_of: dict = field(default_factory=dict)   # « enseigne »/« revoit » -> leur ligne
+
+    @property
+    def all_notions(self) -> list:
+        """Tout ce que la séance met en jeu : son programme et celui de ses scènes."""
+        out = list(self.teaches) + list(self.revisits)
+        for sc in self.scenes:
+            out += sc.mobilises
+        return out
+
+
+@dataclass
+class Course:
+    """Un cours : des notions déjà écrites, mobilisées dans un ordre choisi.
+
+    L'ordre d'exposition appartient au cours, pas au graphe des prérequis : un
+    enseignant part souvent d'un exemple avant de généraliser. Le compilateur
+    vérifie que cet ordre est tenable (R14), il ne le dicte pas.
+    """
+    id: str
+    title: str
+    audience: str | None
+    level: str | None
+    objectives: list
+    summary: str | None
+    assumed: list             # acquis supposés : ce que le cours ne réexplique pas
+    sessions: list
+    sources: list
+    status: str
+    reviewed_by: str | None
+    line: int
+    file: str
+    lines: dict = field(default_factory=dict)
+    line_of: dict = field(default_factory=dict)   # « acquis_supposes » -> sa ligne
+
+    @property
+    def taught(self) -> list:
+        out = []
+        for s in self.sessions:
+            out += s.teaches
+        return out
+
+    @property
+    def minutes(self) -> int:
+        return sum(s.minutes or 0 for s in self.sessions)
+
+
 class Model:
     def __init__(self):
         self.natures: dict[str, Decl] = {}
@@ -162,6 +242,7 @@ class Model:
         self.aligns: list[Align] = []
         self.machines: list[Machine] = []
         self.homonyms: list[Homonym] = []
+        self.courses: dict[str, Course] = {}
         self.tags: dict[str, tuple] = {}
         self.links: list[Link] = []
         self.registry: dict[tuple, Decl] = {}
@@ -313,6 +394,20 @@ PATTERN_SPEC = {"vars": v_vars, "definition": v_str}
 ALIGN_SPEC = {"why": v_str}
 MACHINE_SPEC = {"initial": v_state, "final": v_list_state, "definition": v_str}
 HOMONYM_SPEC = {"hint": v_str}
+# Couche pédagogique : champs en français, comme ses mots-clés. Elle s'adresse
+# aux enseignants, pas aux outils RDF.
+COURSE_SPEC = {
+    "public": v_str, "niveau": v_enum(*LEVELS), "objectif": v_list_str,
+    "resume": v_str, "source": v_sources, "status": v_enum(*STATUSES),
+    "reviewed_by": v_str,
+}
+SESSION_SPEC = {
+    "duree": v_int, "objectif": v_list_str, "resume": v_str, "support": v_str,
+}
+SCENE_SPEC = {"question": v_str, "resume": v_str, "support": v_str}
+COURSE_LINKS = {"acquis_supposes"}
+SESSION_LINKS = {"enseigne", "revoit"}
+SCENE_LINKS = {"mobilise"}
 
 
 def read_fields(decl: Decl, spec: dict, diags: Diags, what: str) -> dict:
@@ -450,6 +545,8 @@ def build_model(decls: list[Decl], diags: Diags) -> Model:
         elif d.kind == "homonym":
             f = read_fields(d, HOMONYM_SPEC, diags, "HOMONYM")
             m.homonyms.append(Homonym(d.extra["ids"], _first(f, "hint"), d.line, d.file))
+        elif d.kind == "course":
+            _build_course(m, d, diags, register)
 
     return m
 
@@ -549,3 +646,73 @@ def _build_entity(m: Model, d: Decl, diags: Diags, register):
         for role, pid in e.parts.items():
             m.links.append(Link(pid, "part_of", d.id, e.lines.get("parts", d.line), d.file,
                                 written_as=f"parts.{role}"))
+
+
+def _read_links(decl: Decl, allowed: set, diags: Diags, what: str) -> dict:
+    """Lit les listes de notions d'un cours ou d'une séance.
+
+    Ces flèches ne sont pas des relations du graphe scientifique : « enseigne »
+    ne dit rien sur le réseau, il dit ce qu'une séance met au programme. On ne
+    les cherche donc pas dans les RELATION déclarées.
+    """
+    out: dict[str, list] = {}
+    for it in decl.items:
+        if it.kind != "link":
+            continue
+        if it.name not in allowed:
+            sug = difflib.get_close_matches(it.name, list(allowed), n=1)
+            hint = f" Vouliez-vous dire « {sug[0]} » ?" if sug else ""
+            diags.err("E213", f"« {it.name} » n'est pas une liste de {what} ; "
+                      f"attendu : {', '.join(sorted(allowed))}.{hint}",
+                      decl.file, it.line, decl.id)
+            continue
+        out.setdefault(it.name, [])
+        out[it.name] += [str(x) for x in it.value]
+        out.setdefault("_lines", {})
+        out["_lines"][it.name] = it.line
+    return out
+
+
+def _build_course(m: Model, d: Decl, diags: Diags, register) -> None:
+    if not register("course", d):
+        return
+    f = read_fields(d, COURSE_SPEC, diags, "COURS")
+    for it in d.items:
+        if it.kind == "attr":
+            diags.err("E207", "un cours n'a pas d'attributs : il mobilise des notions, "
+                      "il ne les décrit pas.", d.file, it.line, d.id)
+    links = _read_links(d, COURSE_LINKS, diags, "notions du cours")
+
+    sessions = []
+    for i, sd in enumerate(d.extra.get("seances", []), 1):
+        sd.id = d.id  # pour que les diagnostics portent le cours
+        sf = read_fields(sd, SESSION_SPEC, diags, "SEANCE")
+        for it in sd.items:
+            if it.kind == "attr":
+                diags.err("E207", "une séance n'a pas d'attributs.", sd.file, it.line, d.id)
+        sl = _read_links(sd, SESSION_LINKS, diags, "notions de la séance")
+        scenes = []
+        for j, cd in enumerate(sd.extra.get("scenes", []), 1):
+            cd.id = d.id
+            cf = read_fields(cd, SCENE_SPEC, diags, "SCENE")
+            cl = _read_links(cd, SCENE_LINKS, diags, "notions de la scène")
+            scenes.append(Scene(
+                title=cd.label, index=j, mobilises=cl.get("mobilise", []),
+                question=_first(cf, "question"), summary=_first(cf, "resume"),
+                locator=_first(cf, "support"), line=cd.line, file=cd.file,
+                line_of=cl.get("_lines", {})))
+        sessions.append(Session(
+            title=sd.label, index=i, minutes=_first(sf, "duree"),
+            objectives=_first(sf, "objectif", []), summary=_first(sf, "resume"),
+            teaches=sl.get("enseigne", []), revisits=sl.get("revoit", []),
+            scenes=scenes, locator=_first(sf, "support"), line=sd.line, file=sd.file,
+            line_of=sl.get("_lines", {})))
+
+    m.courses[d.id] = Course(
+        id=d.id, title=d.label, audience=_first(f, "public"), level=_first(f, "niveau"),
+        objectives=_first(f, "objectif", []), summary=_first(f, "resume"),
+        assumed=links.get("acquis_supposes", []), sessions=sessions,
+        sources=_first(f, "source", []), status=_first(f, "status", "proposed"),
+        reviewed_by=_first(f, "reviewed_by"), line=d.line, file=d.file,
+        lines={k: v[1] for k, v in f.items()},
+        line_of=links.get("_lines", {}))

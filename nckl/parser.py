@@ -155,7 +155,33 @@ def _decl(n, file: str) -> Decl:
                     items=[_item(x) for x in c[1:]])
     if t == "tags_decl":
         return Decl("tags", None, ln, file, extra={"tags": [str(x) for x in c[0].children]})
+    if t == "course_decl":
+        # Les séances sont des sous-déclarations : on les sort des items pour que
+        # le modèle garde l'ordre d'exposition, qui est l'information principale
+        # d'un cours.
+        items, seances = [], []
+        for x in c[2:]:
+            if isinstance(x, Tree) and str(x.data) == "session_decl":
+                seances.append(_session(x, file))
+            else:
+                items.append(_item(x))
+        return Decl("course", str(c[0]), ln, file, label=_val(c[1]),
+                    items=items, extra={"seances": seances})
     raise ValueError(f"déclaration inattendue : {t}")
+
+
+def _session(n, file: str) -> Decl:
+    c = n.children
+    items, scenes = [], []
+    for x in c[1:]:
+        if isinstance(x, Tree) and str(x.data) == "scene_decl":
+            sc = x.children
+            scenes.append(Decl("scene", None, _line(x), file, label=_val(sc[0]),
+                               items=[_item(y) for y in sc[1:]]))
+        else:
+            items.append(_item(x))
+    return Decl("session", None, _line(n), file, label=_val(c[0]),
+                items=items, extra={"scenes": scenes})
 
 
 def _expected_msg(expected) -> str:

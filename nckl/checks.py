@@ -67,6 +67,7 @@ def check_all(m: Model, diags: Diags) -> None:
     check_machines(m, diags)
     check_labels(m, diags)
     check_chain(m, diags)
+    check_courses(m, diags)
     lints(m, diags)
 
 
@@ -568,3 +569,147 @@ def lints(m: Model, diags: Diags) -> None:
         if any(s.id in internal for s in e.sources):
             diags.warn("W801", "source interne : à documenter avant validation.", e.file,
                        e.lines.get("source", e.line), e.id)
+
+
+# ------------------------------------------------------------------ cours (R14)
+def check_courses(m: Model, diags: Diags) -> None:
+    """Un cours mobilise des notions ; R14 vérifie que son ordre tient debout.
+
+    Le principe : l'ordre d'exposition appartient au cours, pas au graphe des
+    prérequis. Mais une notion enseignée dont un prérequis essentiel n'est ni
+    enseigné plus tôt, ni déclaré supposé connu, laisse l'apprenant devant un
+    trou. C'est la seule contrainte, et elle est vérifiable.
+    """
+    essential = defaultdict(set)
+    for p in m.prereqs:
+        if p.strength == "essential" and p.before in m.entities and p.after in m.entities:
+            essential[p.after].add(p.before)
+
+    def closure(seed: set) -> set:
+        """Supposer une notion connue, c'est supposer connus ses prérequis."""
+        out, stack = set(seed), list(seed)
+        while stack:
+            x = stack.pop()
+            for b in essential.get(x, ()):
+                if b not in out:
+                    out.add(b)
+                    stack.append(b)
+        return out
+
+    for c in m.courses.values():
+        # --- les notions citées existent-elles ?
+        def known_notions(ids, line, what):
+            good = []
+            for i in ids:
+                if i not in m.entities:
+                    diags.err("E100", f"référence inconnue « {i} » ({what})."
+                              + suggest(i, m.entities), c.file, line, c.id)
+                else:
+                    good.append(i)
+            return good
+
+        ligne_acquis = c.line_of.get("acquis_supposes", c.line)
+        c.assumed = known_notions(c.assumed, ligne_acquis, "acquis supposés")
+        for s in c.sessions:
+            s.teaches = known_notions(s.teaches, s.line_of.get("enseigne", s.line),
+                                      f"séance « {s.title} », enseigne")
+            s.revisits = known_notions(s.revisits, s.line_of.get("revoit", s.line),
+                                       f"séance « {s.title} », revoit")
+            for sc in s.scenes:
+                sc.mobilises = known_notions(
+                    sc.mobilises, sc.line_of.get("mobilise", sc.line),
+                    f"scène « {sc.title} », mobilise")
+
+        if not c.sessions:
+            diags.err("R14.empty", "un cours a au moins une séance.", c.file, c.line, c.id)
+            continue
+        if not c.objectives:
+            diags.warn("W1401", "aucun objectif déclaré : on ne pourra pas dire ce que ce "
+                       "cours promet.", c.file, c.line, c.id)
+
+        assumed = closure(set(c.assumed))
+        seen = set(assumed)
+        first_taught: dict = {}
+
+        for s in c.sessions:
+            if not s.all_notions:
+                diags.err("R14.session_empty",
+                          f"la séance « {s.title} » ne met aucune notion en jeu : "
+                          "déclarer « enseigne -> … » ou une scène qui mobilise.",
+                          c.file, s.line, c.id)
+            if s.minutes is not None and s.minutes <= 0:
+                diags.err("R14.duration",
+                          f"la séance « {s.title} » a une durée de {s.minutes} minutes.",
+                          c.file, s.line, c.id)
+
+            # --- ce que la séance expose pour la première fois
+            ligne_e = s.line_of.get("enseigne", s.line)
+            ligne_r = s.line_of.get("revoit", s.line)
+            for n in s.teaches:
+                if n in assumed:
+                    diags.err("R14.assumed_taught",
+                              f"« {m.entities[n].name or n} » est à la fois déclarée acquise "
+                              f"et enseignée en séance {s.index} : il faut choisir.",
+                              c.file, ligne_e, c.id)
+                    continue
+                if n in first_taught:
+                    diags.warn("W1402",
+                               f"« {m.entities[n].name or n} » est enseignée deux fois "
+                               f"(séances {first_taught[n]} et {s.index}) ; pour une reprise, "
+                               "utiliser « revoit ».", c.file, ligne_e, c.id)
+                else:
+                    first_taught[n] = s.index
+                if m.entities[n].status == "stub":
+                    diags.err("R14.stub",
+                              f"« {n} » est une ébauche : il n'y a rien à enseigner.",
+                              c.file, ligne_e, c.id)
+                if (c.level == "introductory" and m.entities[n].level == "advanced"):
+                    diags.warn("W1403",
+                               f"cours de niveau introductif, mais « {m.entities[n].name or n} » "
+                               "est de niveau avancé.", c.file, ligne_e, c.id)
+
+            # --- une reprise porte sur quelque chose de déjà vu
+            for n in s.revisits:
+                if n not in seen:
+                    diags.err("R14.revisit",
+                              f"la séance {s.index} revoit « {m.entities[n].name or n} », "
+                              "qui n'a pas encore été enseignée ni déclarée acquise.",
+                              c.file, ligne_r, c.id)
+
+            # --- une scène ne mobilise que ce qui est disponible à cet instant
+            dispo = seen | set(s.teaches)
+            for sc in s.scenes:
+                if not sc.mobilises:
+                    diags.err("R14.scene_empty",
+                              f"la scène « {sc.title} » ne mobilise aucune notion.",
+                              c.file, sc.line, c.id)
+                for n in sc.mobilises:
+                    if n not in dispo:
+                        diags.err("R14.scene_order",
+                                  f"la scène « {sc.title} » mobilise "
+                                  f"« {m.entities[n].name or n} », qui n'est ni enseignée dans "
+                                  "cette séance, ni vue avant, ni déclarée acquise.",
+                                  c.file, sc.line_of.get("mobilise", sc.line), c.id)
+
+            # --- le point central : les prérequis essentiels de ce qu'on enseigne
+            for n in s.teaches:
+                for need in sorted(essential.get(n, ())):
+                    if need in seen or need in s.teaches:
+                        continue
+                    diags.err("R14.prereq",
+                              f"séance {s.index} : « {m.entities[n].name or n} » demande "
+                              f"« {m.entities[need].name or need} », qui n'est enseignée ni "
+                              "avant ni dans cette séance. L'enseigner plus tôt, ou la "
+                              "déclarer dans « acquis_supposes ».",
+                              c.file, ligne_e, c.id)
+            seen |= set(s.teaches)
+
+        # --- une notion acquise jamais mobilisée ne sert à rien
+        mobilised = set()
+        for s in c.sessions:
+            mobilised |= set(s.all_notions)
+        for n in sorted(set(c.assumed) - mobilised):
+            diags.warn("W1404",
+                       f"« {m.entities[n].name or n} » est déclarée acquise mais le cours ne "
+                       "la mobilise jamais : l'acquis est inutile.",
+                       c.file, ligne_acquis, c.id)

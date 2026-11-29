@@ -46,8 +46,23 @@ FAMILY_HINTS = [
     (r"\b(d[ée]bit|latence|gigue|taux|bande passante|temps|grandeur|mesure|taille|"
      r"dur[ée]e|puissance|longueur|nombre de)\b", "property"),
     (r"\b(panne|perte|collision|congestion|erreur|expiration|incident)\b", "event"),
-    (r"\b(client|serveur|[ée]metteur|r[ée]cepteur|initiateur|r[ôo]le)\b", "role"),
-    (r"\b(commutateur|routeur|[ée]quipement|h[ôo]te|machine|interface|carte)\b", "actor"),
+    (r"\b(client|serveur|[ée]metteur|r[ée]cepteur|initiateur|r[ôo]le|agent|"
+     r"g[ée]rant|manager|position)\b", "role"),
+    (r"\b(commutateur|routeur|[ée]quipement|h[ôo]te|machine|interface|carte|"
+     r"personne|ordinateur|station|outil|logiciel|collecteur|centre|sonde|"
+     r"plateforme|entit[ée])\b", "actor"),
+    # --- vocabulaire de l'administration réseau (support 4GI 2026). Les règles
+    # d'un domaine se règlent par domaine : c'est prévu, et c'est ce qui fait
+    # baisser le recours à l'IA cours après cours.
+    (r"\b(technique|m[ée]thode|action|analyse|approche|proc[ée]d[ée]|processus|"
+     r"d[ée]marche)\b", "mechanism"),
+    (r"\b(principe|politique|obligation|exigence|r[èe]gle)\b", "policy"),
+    (r"\b(langage|notation|sp[ée]cification|brique|jeu de)\b", "protocol"),
+    (r"\b(architecture|cadre|infrastructure|mod[èe]le)\b", "architecture"),
+    (r"\b(consortium|organisme|association|comit[ée])\b", "organisation"),
+    (r"\b(pratique|usage|discipline|posture)\b", "practice"),
+    (r"\b(co[ûu]t|compteur|indicateur|m[ée]trique|signal)\b", "property"),
+    (r"\b(domaine|p[ée]rim[èe]tre|zone)\b", "network"),
 ]
 
 
@@ -144,8 +159,13 @@ class Proposal:
     tags: list = field(default_factory=list)
 
 
+#  NFKD ne décompose pas les ligatures : « Nœud » donnerait « n_ud ».
+LIGATURES = {"œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss", "ﬀ": "ff"}
+
+
 def slug(label: str) -> str:
-    s = unicodedata.normalize("NFKD", label)
+    s = "".join(LIGATURES.get(c, c) for c in label)
+    s = unicodedata.normalize("NFKD", s)
     s = "".join(c for c in s if not unicodedata.combining(c))
     s = re.sub(r"[^a-zA-Z0-9]+", "_", s).strip("_").lower()
     return re.sub(r"_+", "_", s)[:40] or "notion"
@@ -237,6 +257,21 @@ class Ingestor:
                 return fam
         return None
 
+    # « Ce mécanisme consiste à… » reprend une notion déjà nommée plus haut : la
+    # phrase est une définition, mais son sujet est un renvoi, pas un nom.
+    DEICTIC = re.compile(r"^(ce|cet|cette|ces|celui|celle|ceux|celles|il|elle|ils|elles|"
+                         r"on|cela|ceci|leur|son|sa|ses|notre|votre|chaque|tel|telle)\b",
+                         re.I)
+
+    def is_nameable(self, name: str) -> bool:
+        """Un renvoi n'est pas un nom, et un nom doit contenir des lettres."""
+        if len(name) < 3:
+            return False
+        n = norm_label(name)
+        if self.DEICTIC.match(n):
+            return False
+        return bool(re.search(r"[a-z0-9]", n))
+
     @classmethod
     def strip_article(cls, s: str) -> str:
         out = cls.ARTICLE.sub("", s.strip()).strip()
@@ -283,8 +318,7 @@ class Ingestor:
         rest = m.group("rest").strip()
         if self.already_known(name):
             return out                    # déjà écrite : ne pas la redéclarer
-        if len(name) < 3 or norm_label(name) in ("il", "elle", "cela", "ce", "on",
-                                                 "ce paragraphe", "ce chapitre"):
+        if not self.is_nameable(name):
             return out
 
         fam = self.family_for(name, rest)
@@ -339,6 +373,70 @@ class Ingestor:
         if s:
             s = s[0].upper() + s[1:]
         return (s[:297] + "…") if len(s) > 300 else s + "."
+
+    # Beaucoup de supports marquent leurs définitions : « [DEF] Définition : X ».
+    # C'est le signal le moins cher et le plus fiable qui existe — bien meilleur
+    # que deviner sur la tournure d'une phrase. On le lit au niveau de la PAGE,
+    # parce que le marqueur et le nom tombent souvent sur deux lignes.
+    MARKED = re.compile(
+        r"\[DEF\]\s*D[ée]finition\s*:\s*\n?(?P<name>[^\n]{2,80})\n(?P<rest>[^\n]{15,400})")
+
+    def marked_definitions(self, pages: list[tuple[int, str]]) -> list[Proposal]:
+        out = []
+        for page, raw in pages:
+            for m in self.MARKED.finditer(clean(raw)):
+                brut = m.group("name").strip(" .,;:")
+                rest = m.group("rest").strip()
+                name, aliases = self._split_gloss(brut)
+                if not self.is_nameable(name) or self.already_known(name):
+                    continue
+                fam = self.family_for(name, rest) or self.family_for(name, brut)
+                if fam is None:
+                    out.append(Proposal(
+                        "ambigu", "", name,
+                        "définition explicitement marquée dans le support, mais aucune "
+                        "famille ne se déduit du texte : c'est le cas où un fournisseur "
+                        "d'IA sert, ou bien une minute de votre temps",
+                        page, f"{brut} — {rest}", "basse", tags=["marque"]))
+                    continue
+                nid = f"{self.domain}.{slug(name)}"
+                if nid in self.m.entities or nid in self.seen_new:
+                    continue
+                self.seen_new[nid] = name
+                lines = [f"NOTION {nid} : {self.domain}.{fam} {{",
+                         f'  name: "{self.as_name(name)}"',
+                         f'  definition: "{self._sentence(rest)}"']
+                bits = self.BITS.search(rest)
+                if bits and "size_bits" in self.families[fam].attrs:
+                    lines.append(f"  size_bits = {bits.group('bits')}")
+                layers = self.layer_for(rest)
+                if layers and "layer" in self.families[fam].attrs:
+                    lines.append("  layer = [" + ", ".join(layers) + "]")
+                if aliases:
+                    lines.append("  alias: [" + ", ".join(f'"{a}"' for a in aliases) + "]")
+                lines.append(f'  source: [{self.source}@"page {page}"]')
+                lines.append("  status: proposed")
+                lines.append("}")
+                out.append(Proposal(
+                    "notion", "\n".join(lines), self.as_name(name),
+                    f"définition marquée « [DEF] » dans le support, famille "
+                    f"« {self.families[fam].label} » déduite du texte",
+                    page, f"{brut} — {rest}", "haute", nid=nid, tags=["marque"]))
+        return out
+
+    @staticmethod
+    def _split_gloss(brut: str) -> tuple:
+        """« MIB – Management Information Base » → nom court + alias développé."""
+        aliases = []
+        par = re.match(r"^(?P<n>[^(]{2,60})\((?P<a>[^)]{3,70})\)\s*$", brut)
+        if par:
+            brut, aliases = par.group("n").strip(), [par.group("a").strip()]
+        for sep in (" – ", " — ", " - ", " : "):
+            if sep in brut:
+                gauche, droite = brut.split(sep, 1)
+                if 2 <= len(gauche.strip()) <= 30:
+                    return gauche.strip(), aliases + [droite.strip()]
+        return brut.strip(), aliases
 
     def run(self, ps: list[dict]) -> list[Proposal]:
         out = []
@@ -521,9 +619,13 @@ def main(argv=None) -> int:
         print(f"Source inconnue « {args.source} » : déclarez-la par SOURCE avant d'ingérer.")
         return 1
 
-    ps = passages(extract_text(Path(args.cours)))
+    pages = extract_text(Path(args.cours))
+    ps = passages(pages)
     ing = Ingestor(res.model, args.domain, args.source)
-    proposals = ing.run(ps)
+    # Les définitions marquées d'abord : elles sont sûres, et elles occupent le
+    # terrain pour que les règles de tournure ne reproposent pas la même notion.
+    proposals = ing.marked_definitions(pages)
+    proposals += ing.run(ps)
 
     ambigus = [p for p in proposals if p.kind == "ambigu"]
     if args.ia and ambigus:
@@ -557,6 +659,7 @@ def main(argv=None) -> int:
         "notions_proposees": len(kept),
         "ambigus": len(ambigus),
         "mentions": sum(1 for p in proposals if p.kind == "mention"),
+        "definitions_marquees": sum(1 for p in proposals if "marque" in p.tags),
         "rejetees_a_la_compilation": sum(
             1 for p in proposals if p.kind == "notion" and not p.accepted),
         "appels_ia": sum(1 for p in proposals if "ia" in p.tags),

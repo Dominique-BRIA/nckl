@@ -349,7 +349,8 @@ NOTION net.snmp : net.protocol {
   connection_oriented = false
   reliable = false
   implements -> net.polling
-  uses -> net.oid
+  uses -> net.oid, net.smi
+  consults -> net.mib
   source: [rfc.1157]
 }
 

@@ -1,0 +1,153 @@
+# LE COURS — Administration des réseaux, 4GI 2026.
+#
+# Premier cours écrit en NCKL. Il ne redéfinit rien : il mobilise des notions
+# déjà écrites, dans l'ordre où le support les présente. Les cinq séances sont
+# les cinq chapitres réels, avec leurs pages.
+#
+# L'ordre d'exposition appartient au cours, pas au graphe des prérequis. Le
+# compilateur vérifie seulement qu'aucune notion enseignée ne demande quelque
+# chose qui n'a été ni vu avant, ni déclaré acquis (R14). Cette vérification a
+# déjà servi : elle a montré que mon graphe exigeait les nœuds administrés avant
+# le domaine d'administration, alors que le support fait l'inverse — et que le
+# support a raison.
+
+COURS net.admin_reseaux_4gi "Administration des réseaux" {
+  public: "4GI — quatrième année de génie informatique"
+  niveau: advanced
+  resume: "Administrer un réseau : savoir à tout instant dans quel état il est, pouvoir le changer sans l'éteindre, et rendre compte de ce qu'il coûte."
+  objectif: [
+    "Dire ce qu'on administre et ce qu'on oublie, en s'appuyant sur les cinq domaines fonctionnels",
+    "Expliquer le couple gérant-agent et savoir dans quel sens circule l'information",
+    "Lire une base d'informations de gestion et dire ce qu'un relevé mesure vraiment",
+    "Comparer l'administration par variables et l'administration par configuration entière",
+    "Décider ce qu'on supervise, à quel coût, et que faire quand une alerte tombe"
+  ]
+  source: [cours.admin4gi]
+
+  # Ce que le support lui-même déclare attendre : « cours d'introduction aux
+  # réseaux comme prérequis » (page 11). Ces notions ne sont donc pas
+  # réexpliquées, mais elles sont mobilisées et reprises.
+  acquis_supposes -> net.network_interface, net.oid, net.ipv4_ttl, net.traffic_flow
+
+  SEANCE "Introduction, fondamentaux et ingénierie du trafic" {
+    duree: 180
+    support: "pages 3 à 63"
+    objectif: [
+      "Dire ce que fait un administrateur réseau, et ce qui l'oblige",
+      "Estimer une charge avant d'acheter, au lieu d'acheter puis de constater"
+    ]
+    resume: "Pourquoi l'administration est un métier et pas une tâche, et comment on dimensionne un réseau avant de le construire."
+    enseigne -> net.network_admin, net.manager_duty, net.cabling,
+                net.erlang, net.event_simulation, net.haas, net.wcnaas
+
+    SCENE "Un campus veut du Wi-Fi partout, et personne ne sait ce que ça coûtera" {
+      question: "Avant d'acheter le moindre équipement, que faut-il savoir du trafic attendu, et comment l'obtient-on ?"
+      resume: "Le réseau maillé sans fil du campus sert de fil rouge au support. La question n'est pas technique d'abord : elle est de dimensionnement."
+      support: "pages 15 à 17, 57 à 63"
+      mobilise -> net.erlang, net.event_simulation, net.wcnaas, net.traffic_flow
+    }
+
+    SCENE "Un poste ne voit plus le réseau depuis ce matin" {
+      question: "Par quoi commence-t-on, et pourquoi le premier maillon est-il celui qu'on soupçonne en dernier ?"
+      support: "page 18"
+      mobilise -> net.cabling, net.network_interface
+    }
+  }
+
+  SEANCE "Le modèle d'administration OSI" {
+    duree: 240
+    support: "pages 64 à 124"
+    objectif: [
+      "Nommer les cinq domaines fonctionnels et placer n'importe quelle tâche dans l'un d'eux",
+      "Distinguer la position de gérant de celle d'agent",
+      "Lire une description d'objet administré"
+    ]
+    resume: "Le vocabulaire que tout le monde emploie encore vient de ce modèle, y compris ceux qui ne l'ont jamais implémenté."
+    enseigne -> net.fcaps, net.admin_domain, net.manager_role, net.agent_role,
+                net.asn1, net.smi, net.mib, net.app_association,
+                net.ase, net.acse, net.rose, net.cmise, net.cmip,
+                net.osi_mgmt_model, net.cmot
+
+    SCENE "Un routeur sait des choses sur lui-même : comment les demander ?" {
+      question: "Qui interroge, qui répond, et qui a décidé du nom de ce qu'on demande ?"
+      resume: "C'est ici que le couple gérant-agent prend son sens : deux positions, pas deux machines."
+      support: "pages 36, 73, 112"
+      mobilise -> net.manager_role, net.agent_role, net.smi, net.mib, net.oid
+    }
+  }
+
+  SEANCE "Diagnostic réseau et protocole SNMP" {
+    duree: 240
+    support: "pages 125 à 171"
+    objectif: [
+      "Relever une grandeur sur un équipement et dire ce qu'elle mesure",
+      "Expliquer pourquoi un compteur se lit en différence et non en valeur",
+      "Dire quand l'équipement parle sans qu'on l'interroge"
+    ]
+    resume: "Le modèle OSI avait le vocabulaire ; SNMP a eu les déploiements. On passe de la théorie à ce qui tourne vraiment."
+    enseigne -> net.managed_node, net.admin_station, net.polling,
+                net.interface_counter, net.snmp, net.trap, net.rmon
+    revoit -> net.oid, net.ipv4_ttl
+
+    SCENE "Le lien vers le bâtiment B sature tous les jours à 14 heures" {
+      question: "Quelle grandeur relever, à quelle fréquence, et pourquoi la valeur brute du compteur ne dit-elle rien ?"
+      support: "pages 111 à 115, 147 à 162"
+      mobilise -> net.snmp, net.mib, net.interface_counter, net.polling,
+                  net.admin_station, net.managed_node
+    }
+
+    SCENE "Une alimentation tombe à 3 heures du matin" {
+      question: "Faut-il attendre le prochain relevé ? Qui prévient qui, et que se passe-t-il si le message est perdu ?"
+      resume: "Le seul endroit où l'équipement parle de lui-même, et il le fait sans garantie de livraison."
+      support: "page 162"
+      mobilise -> net.trap, net.agent_role, net.manager_role
+    }
+  }
+
+  SEANCE "Supervision, NOC et gestion IT" {
+    duree: 180
+    support: "pages 172 à 228"
+    objectif: [
+      "Décider ce qu'on supervise et ce qu'on laisse de côté",
+      "Dire ce que coûte un équipement sur sa vie entière, pas à l'achat",
+      "Conduire une analyse après incident sans chercher de coupable"
+    ]
+    resume: "Administrer ne s'arrête pas aux protocoles : il faut une équipe, des procédures, et des comptes à rendre."
+    enseigne -> net.noc, net.network_analyzer, net.sso, net.dmtf, net.wbem,
+                net.tco, net.post_mortem
+
+    SCENE "Une coupure de deux heures a touché tout le campus" {
+      question: "Que fait-on le lendemain, et comment écrit-on le compte rendu pour que quelqu'un ose encore déclarer un incident ?"
+      support: "pages 176, 220"
+      mobilise -> net.noc, net.post_mortem
+    }
+  }
+
+  SEANCE "Actualisation 2026 : configuration, télémétrie et conclusion" {
+    duree: 180
+    support: "pages 229 à 250"
+    objectif: [
+      "Comparer l'administration variable par variable et la configuration d'un bloc",
+      "Dire ce que la télémétrie en continu change au relevé périodique",
+      "Situer l'observabilité par rapport à la supervision"
+    ]
+    resume: "Ce que trente ans ont changé : on ne lit plus des variables une à une, on remplace des configurations entières et on reçoit des flux."
+    enseigne -> net.yang, net.yang_path, net.datastore, net.netconf,
+                net.streaming_telemetry, net.sdn, net.observability,
+                net.aiops, net.ztna
+    revoit -> net.snmp, net.smi, net.mib
+
+    SCENE "Il faut changer la même ligne de configuration sur deux cents commutateurs" {
+      question: "Pourquoi relever et écrire variable par variable ne tient plus, et qu'est-ce qui remplace la boucle ?"
+      resume: "La scène qui justifie NETCONF : ce n'est pas un protocole de plus, c'est un changement de grain."
+      support: "pages 231 à 234"
+      mobilise -> net.netconf, net.yang, net.datastore, net.sdn, net.snmp
+    }
+
+    SCENE "L'alerte dit que tout va bien, et pourtant les utilisateurs se plaignent" {
+      question: "Que manque-t-il à une supervision par seuils, et qu'ajoutent les journaux et les traces ?"
+      support: "pages 235 à 236"
+      mobilise -> net.observability, net.aiops, net.interface_counter
+    }
+  }
+}

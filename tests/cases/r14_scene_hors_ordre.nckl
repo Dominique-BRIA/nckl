@@ -1,0 +1,15 @@
+# Une scène ne peut mobiliser que ce qui est disponible à cet instant du cours.
+NOTION net.tot : net.identifier { name: "Tôt" source: [rfc.1] designates -> net.chose }
+NOTION net.tard : net.identifier { name: "Tard" source: [rfc.1] designates -> net.chose }
+NOTION net.chose : net.connection_point { name: "Chose" source: [rfc.1] }
+
+COURS net.c1 "Cours d'essai" {
+  objectif: ["Montrer qu'une scène ne devance pas le cours"]
+  SEANCE "Première" {
+    enseigne -> net.tot
+    SCENE "Trop tôt" {
+      mobilise -> net.tard   # !R14.scene_order "Tard"
+    }
+  }
+  SEANCE "Seconde" { enseigne -> net.tard }
+}

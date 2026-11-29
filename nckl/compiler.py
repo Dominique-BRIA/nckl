@@ -100,8 +100,10 @@ def main(argv=None) -> int:
         print(d)
     n_err, n_warn = len(res.diags.errors), len(res.diags.warnings)
     if res.model is not None:
+        seances = sum(len(c.sessions) for c in res.model.courses.values())
         print(f"\n{len(res.model.entities)} notions/compositions, {len(res.model.links)} relations, "
-              f"{len(res.model.prereqs)} prérequis, {len(res.model.machines)} automates : "
+              f"{len(res.model.prereqs)} prérequis, {len(res.model.machines)} automates, "
+              f"{len(res.model.courses)} cours ({seances} séances) : "
               f"{n_err} erreur(s), {n_warn} avertissement(s).")
     if args.out and res.model is not None:
         out = Path(args.out)

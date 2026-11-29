@@ -1,0 +1,490 @@
+# TOUR 7 — Administration des réseaux (support 4GI 2026).
+#
+# Ce tour vient d'un vrai cours : les 250 pages du support « Administration des
+# Réseaux — Principes, modèle ISO, SNMP, supervision et exploitation ». Les
+# notions ont été proposées par l'ingestion, qui s'est appuyée sur les 44
+# définitions explicitement marquées « [DEF] » du support, puis relues et
+# corrigées une par une. Les pages citées en source sont celles du support.
+#
+# Ce que la relecture a corrigé dans les propositions de la machine :
+#   — « Agent » et « Nœud administré » étaient classés comme équipements ; ce
+#     sont des RÔLES dans l'échange gérant-agent, et c'est l'emploi même de la
+#     nature « rôle ».
+#   — « Association d'application » avait été rangée dans les organismes, parce
+#     que le mot « association » y figure ; c'est un flux de niveau 7.
+#   — « WBEM » et « post-mortem » étaient des mécanismes ; l'un est une
+#     architecture, l'autre une pratique d'exploitation.
+#   — « Administrer, au sens étymologique » et « Table de la MIB » ont été
+#     écartées : une glose de dictionnaire et une redite de la MIB.
+#
+# Le support dit lui-même que « YANG joue vis-à-vis de NETCONF le rôle que SMI
+# joue pour SNMP ». Cette phrase est le genre d'affirmation que le projet veut
+# rendre vérifiable : elle devient ici un motif et deux occurrences.
+
+SOURCE cours.admin4gi { type: course  ref: "Administration des Réseaux, 4GI 2026"
+                        title: "Principes — Modèle ISO — SNMP — Supervision et exploitation" }
+SOURCE rfc.1173 { type: rfc ref: "RFC 1173"
+                  title: "Responsibilities of Host and Network Managers" }
+SOURCE rfc.6241 { type: rfc ref: "RFC 6241" title: "Network Configuration Protocol (NETCONF)" }
+SOURCE rfc.7950 { type: rfc ref: "RFC 7950" title: "The YANG 1.1 Data Modeling Language" }
+
+# ---------------------------------------------------------------- rôles de l'administration
+# Le couple gérant-agent est une paire de positions, pas d'équipements : la même
+# machine peut tenir l'un puis l'autre. C'est pour cela que la nature « rôle »
+# existe.
+NOTION net.manager_role : net.role {
+  name: "Gérant"
+  alias: ["manager"]
+  definition: "Position de celui qui interroge, décide et agit : il demande les valeurs, les compare dans le temps et déclenche les corrections."
+  level: intermediate
+  source: [cours.admin4gi@"page 148"]
+}
+
+NOTION net.agent_role : net.role {
+  name: "Agent"
+  definition: "Position de celui qui expose l'état de son équipement et répond aux demandes du gérant, sans rien décider."
+  level: intermediate
+  source: [cours.admin4gi@"page 36"]
+}
+
+# ---------------------------------------------------------------- acteurs
+NOTION net.network_admin : net.actor {
+  name: "Administrateur réseau"
+  definition: "Personne chargée de la gestion du réseau : comptes et machines, exploitation quotidienne, et maintien du service quand quelque chose tombe."
+  level: introductory
+  source: [cours.admin4gi@"page 6"]
+}
+
+NOTION net.admin_station : net.actor {
+  name: "Station d'administration"
+  definition: "Ordinateur qui exécute le logiciel d'administration et dialogue avec les agents des équipements."
+  level: intermediate
+  layer = [application]
+  occupies -> net.manager_role
+  consults -> net.mib
+  source: [cours.admin4gi@"page 148"]
+}
+
+NOTION net.managed_node : net.actor {
+  name: "Nœud administré"
+  definition: "Équipement capable de renseigner son propre état — hôte, routeur, commutateur, serveur — et donc administrable à distance."
+  level: intermediate
+  layer = [network, application]
+  occupies -> net.agent_role
+  source: [cours.admin4gi@"page 147"]
+}
+
+NOTION net.network_analyzer : net.actor {
+  name: "Analyseur de trafic"
+  definition: "Outil qui capture et décode le trafic : il sert à comprendre une panne, à vérifier une configuration et à apprendre ce qui circule vraiment."
+  level: intermediate
+  layer = [link, network, transport]
+  uses -> net.ethernet_frame
+  source: [cours.admin4gi@"page 210"]
+}
+
+NOTION net.noc : net.actor {
+  name: "Centre opérationnel réseau"
+  alias: ["NOC"]
+  definition: "Lieu et équipe où le réseau est surveillé en continu : c'est là qu'une alerte devient une action, et qu'un incident trouve son responsable."
+  level: intermediate
+  layer = [application]
+  consults -> net.mib
+  source: [cours.admin4gi@"page 176"]
+}
+
+# ---------------------------------------------------------------- supports et domaines
+NOTION net.cabling : net.medium {
+  name: "Câblage réseau"
+  definition: "La connexion physique entre les machines : premier maillon, et celui qu'on soupçonne en dernier alors qu'il est souvent en cause."
+  level: introductory
+  source: [cours.admin4gi@"page 18"]
+}
+
+NOTION net.admin_domain : net.network {
+  name: "Domaine d'administration"
+  definition: "Ensemble d'objets administrés, d'agents et de gérants placés sous une même autorité : c'est l'unité de responsabilité, pas une unité technique."
+  level: intermediate
+  layer = [application]
+  source: [cours.admin4gi@"page 73"]
+}
+
+# ---------------------------------------------------------------- normes et notations
+NOTION net.asn1 : net.protocol {
+  name: "ASN.1"
+  alias: ["Abstract Syntax Notation One"]
+  definition: "Notation qui décrit la structure des données indépendamment de leur codage sur le fil, pour que deux systèmes différents s'entendent sur ce qu'ils échangent."
+  level: advanced
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  source: [cours.admin4gi@"page 93"]
+}
+
+NOTION net.smi : net.protocol {
+  name: "SMI"
+  alias: ["Structure of Management Information"]
+  definition: "Jeu de règles, restreint à partir d'ASN.1, qui dit comment décrire un objet administré : son nom, son type, ce qu'on peut en faire."
+  level: advanced
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  uses -> net.asn1
+  source: [cours.admin4gi@"page 112"]
+}
+
+NOTION net.yang : net.protocol {
+  name: "YANG"
+  definition: "Langage de modélisation des données de configuration et d'état, qui joue pour NETCONF le rôle que SMI joue pour SNMP."
+  level: advanced
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  source: [rfc.7950, cours.admin4gi@"page 232"]
+}
+
+NOTION net.netconf : net.protocol {
+  name: "NETCONF"
+  definition: "Protocole de configuration des équipements : il manipule des dépôts de configuration entiers, de façon transactionnelle, là où SNMP lisait variable par variable."
+  level: advanced
+  layer = [application]
+  connection_oriented = true
+  reliable = true
+  uses -> net.yang
+  consults -> net.datastore
+  source: [rfc.6241, cours.admin4gi@"page 231"]
+}
+
+NOTION net.cmip : net.protocol {
+  name: "CMIP"
+  alias: ["Common Management Information Protocol"]
+  definition: "Protocole d'administration du monde OSI : complet, orienté objet, et resté sans descendance faute d'avoir été déployé."
+  level: advanced
+  layer = [application]
+  connection_oriented = true
+  reliable = true
+  source: [cours.admin4gi@"page 81"]
+}
+
+NOTION net.ase : net.protocol {
+  name: "Élément de service applicatif"
+  alias: ["ASE"]
+  definition: "Brique fonctionnelle de la couche application OSI : chacune offre un service précis, et on les combine pour bâtir une application d'administration."
+  level: advanced
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  source: [cours.admin4gi@"page 83"]
+}
+
+NOTION net.acse : net.protocol {
+  name: "ACSE"
+  definition: "Brique qui établit et ferme l'association entre deux entités d'application : la poignée de main du monde OSI."
+  level: advanced
+  layer = [application]
+  connection_oriented = true
+  reliable = false
+  is_a -> net.ase
+  source: [cours.admin4gi@"page 84"]
+}
+
+NOTION net.rose : net.protocol {
+  name: "ROSE"
+  definition: "Brique qui permet d'invoquer une opération à distance et d'en recevoir le résultat : l'équivalent OSI de l'appel de procédure distant."
+  level: advanced
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  is_a -> net.ase
+  source: [cours.admin4gi@"page 85"]
+}
+
+NOTION net.cmise : net.protocol {
+  name: "CMISE"
+  definition: "Brique qui fournit les services de base de l'administration OSI : lire, modifier, créer, supprimer un objet administré, et recevoir ses notifications."
+  level: advanced
+  layer = [application]
+  connection_oriented = false
+  reliable = false
+  is_a -> net.ase
+  uses -> net.rose
+  source: [cours.admin4gi@"page 86"]
+}
+
+# ---------------------------------------------------------------- architectures et modèles
+NOTION net.osi_mgmt_model : net.architecture {
+  name: "Modèle d'administration OSI"
+  definition: "Découpage normalisé de l'administration en objets administrés, agents, gérants et domaines, avec ses propres protocoles. Il a donné le vocabulaire que tout le monde emploie encore."
+  level: advanced
+  layer = [application]
+  uses -> net.cmip
+  source: [cours.admin4gi@"page 64"]
+}
+
+NOTION net.fcaps : net.architecture {
+  name: "Domaines fonctionnels d'administration"
+  alias: ["SMFA", "FCAPS"]
+  definition: "Les cinq domaines que l'ISO distingue : pannes, configuration, comptabilité, performances, sécurité. C'est la grille qui permet de dire ce qu'on administre et ce qu'on oublie."
+  level: intermediate
+  layer = [application]
+  source: [cours.admin4gi@"page 67"]
+}
+
+NOTION net.cmot : net.architecture {
+  name: "CMOT"
+  definition: "Tentative de faire tourner le modèle d'administration OSI au-dessus de TCP/IP. Elle montre qu'un modèle ne suffit pas : il faut qu'on l'implémente."
+  level: advanced
+  layer = [application]
+  uses -> net.cmip
+  source: [cours.admin4gi@"page 90"]
+}
+
+NOTION net.wbem : net.architecture {
+  name: "WBEM"
+  definition: "Approche qui unifie l'administration des systèmes derrière des interfaces web, pour cesser d'avoir un outil par constructeur."
+  level: advanced
+  layer = [application]
+  source: [cours.admin4gi@"page 207"]
+}
+
+NOTION net.sdn : net.architecture {
+  name: "SDN"
+  alias: ["Software-Defined Networking", "réseau piloté par logiciel"]
+  definition: "Architecture qui sépare le plan de contrôle, centralisé dans un contrôleur, du plan de données resté dans les équipements : la décision se programme au lieu de se configurer boîte par boîte."
+  level: advanced
+  layer = [network]
+  uses -> net.netconf
+  source: [cours.admin4gi@"page 234"]
+}
+
+NOTION net.haas : net.architecture {
+  name: "HaaS"
+  alias: ["Hardware as a Service"]
+  definition: "Architecture orientée services qui expose l'accès au matériel comme un service consommable, au lieu d'un équipement à posséder."
+  level: advanced
+  layer = [application]
+  source: [cours.admin4gi@"page 16"]
+}
+
+NOTION net.wcnaas : net.architecture {
+  name: "WCNaaS"
+  definition: "Plateforme qui expose un réseau de campus sans fil sous forme d'interfaces programmables, pour que ses utilisateurs en demandent des tranches sans toucher aux équipements."
+  level: advanced
+  layer = [application]
+  is_a -> net.haas
+  source: [cours.admin4gi@"page 17"]
+}
+
+# ---------------------------------------------------------------- flux et dépôts
+NOTION net.app_association : net.flow {
+  name: "Association d'application"
+  definition: "Lien de niveau 7 que deux entités d'application doivent ouvrir avant d'échanger : sans elle, aucun service d'administration OSI ne circule."
+  level: advanced
+  layer = [application]
+  source: [cours.admin4gi@"page 82"]
+}
+
+NOTION net.yang_path : net.identifier {
+  name: "Chemin YANG"
+  definition: "Suite de noms, issue du modèle YANG, qui désigne un élément précis de la configuration d'un équipement."
+  level: advanced
+  scope = application
+  designates -> net.managed_node
+  source: [rfc.7950]
+}
+
+NOTION net.datastore : net.structure {
+  name: "Dépôt de configuration"
+  definition: "Structure qui contient la configuration entière d'un équipement, qu'on lit et qu'on remplace d'un bloc au lieu de modifier variable par variable."
+  level: advanced
+  layer = [application]
+  has_key -> net.yang_path
+  has_value -> net.interface_counter
+  source: [rfc.6241]
+}
+
+NOTION net.rmon : net.structure {
+  name: "RMON"
+  alias: ["Remote Monitoring MIB"]
+  definition: "Base d'informations spécialisée dans la surveillance à distance : la sonde calcule elle-même les statistiques, pour qu'on n'ait pas à relever chaque compteur."
+  level: advanced
+  layer = [application]
+  has_key -> net.oid
+  has_value -> net.interface_counter
+  is_a -> net.mib
+  source: [cours.admin4gi@"page 115"]
+}
+
+# ---------------------------------------------------------------- unités de données
+NOTION net.trap : net.data_unit {
+  name: "Trap"
+  alias: ["notification SNMP"]
+  definition: "Message qu'un agent envoie de lui-même au gérant quand quelque chose arrive : c'est le seul endroit où l'équipement parle sans qu'on l'interroge."
+  level: intermediate
+  grain = unit
+  layer = [application]
+  source: [cours.admin4gi@"page 162"]
+}
+
+# ---------------------------------------------------------------- mécanismes
+NOTION net.event_simulation : net.mechanism {
+  name: "Simulation événement par événement"
+  definition: "Technique qui rejoue le comportement du réseau paquet par paquet, pour vérifier un dimensionnement avant de l'acheter."
+  level: advanced
+  source: [cours.admin4gi@"page 63"]
+}
+
+NOTION net.streaming_telemetry : net.mechanism {
+  name: "Télémétrie en continu"
+  definition: "Opération où l'équipement envoie ses mesures sans qu'on les demande, au lieu d'attendre un relevé : on passe de la question répétée au flux."
+  level: advanced
+  layer = [application]
+  updates -> net.mib
+  source: [cours.admin4gi@"page 233"]
+}
+
+# ---------------------------------------------------------------- grandeurs
+NOTION net.erlang : net.property {
+  name: "Erlang"
+  definition: "Unité d'intensité de trafic : un erlang, c'est une ressource occupée en permanence pendant la période observée."
+  level: advanced
+  unit = "Erl"
+  qualifies -> net.traffic_flow
+  source: [cours.admin4gi@"page 57"]
+}
+
+NOTION net.tco : net.property {
+  name: "Coût total de possession"
+  alias: ["TCO"]
+  definition: "Coût complet d'un équipement sur sa vie entière : achat, déploiement, exploitation, pannes et remplacement. C'est lui qui tranche, pas le prix d'achat."
+  level: intermediate
+  unit = "unité monétaire"
+  qualifies -> net.managed_node
+  source: [cours.admin4gi@"page 223"]
+}
+
+# ---------------------------------------------------------------- politiques
+NOTION net.manager_duty : net.policy {
+  name: "Obligation de gérance"
+  definition: "Règle qui impose à tout gérant d'un réseau raccordé à l'Internet de le surveiller et de rester joignable : administrer n'est pas une option, c'est une responsabilité."
+  level: intermediate
+  layer = [application]
+  source: [rfc.1173, cours.admin4gi@"page 35"]
+}
+
+NOTION net.ztna : net.policy {
+  name: "Accès réseau sans confiance implicite"
+  alias: ["Zero Trust Network Access", "ZTNA"]
+  definition: "Principe selon lequel aucun accès n'est accordé du seul fait d'être à l'intérieur du réseau : chaque demande est authentifiée et autorisée."
+  level: advanced
+  layer = [network, application]
+  tags: [security]
+  source: [cours.admin4gi@"page 237"]
+}
+
+# ---------------------------------------------------------------- pratiques
+NOTION net.sso : net.practice {
+  name: "Authentification unique"
+  alias: ["SSO"]
+  definition: "Pratique qui permet de s'authentifier une fois pour accéder à plusieurs services : moins de mots de passe, donc moins de mots de passe écrits sur un papier."
+  level: intermediate
+  tags: [security]
+  source: [cours.admin4gi@"page 203"]
+}
+
+NOTION net.observability : net.practice {
+  name: "Observabilité"
+  definition: "Pratique qui élargit la supervision à trois signaux — mesures, journaux, traces — pour pouvoir répondre à une question qu'on n'avait pas prévue."
+  level: advanced
+  tags: [performance]
+  source: [cours.admin4gi@"page 235"]
+}
+
+NOTION net.aiops : net.practice {
+  name: "AIOps"
+  definition: "Pratique qui applique l'apprentissage automatique aux données d'exploitation pour trier les alertes et repérer ce qui sort de l'ordinaire."
+  level: advanced
+  source: [cours.admin4gi@"page 236"]
+}
+
+NOTION net.post_mortem : net.practice {
+  name: "Analyse post-incident"
+  alias: ["post-mortem"]
+  definition: "Pratique qui, après un incident majeur, cherche la cause profonde et ce qu'il faut changer — sans chercher un coupable, sinon plus personne ne déclare rien."
+  level: intermediate
+  source: [cours.admin4gi@"page 220"]
+}
+
+# ---------------------------------------------------------------- prérequis
+PREREQ net.network_admin -> net.manager_duty
+PREREQ net.manager_role -> net.agent_role { strength: recommended
+  why: "les deux positions se définissent l'une par l'autre" }
+PREREQ net.agent_role -> net.managed_node
+PREREQ net.manager_role -> net.admin_station
+PREREQ net.managed_node -> net.admin_domain { strength: recommended
+  why: "le support présente le domaine d'administration avant les nœuds administrés, et il a raison : la notion d'autorité se comprend sans son contenu technique" }
+PREREQ net.asn1 -> net.smi
+PREREQ net.smi -> net.mib
+PREREQ net.mib -> net.rmon
+PREREQ net.snmp -> net.trap
+PREREQ net.agent_role -> net.trap { strength: essential
+  why: "un trap n'a de sens que si l'on sait qui l'envoie et à qui" }
+PREREQ net.ase -> net.acse
+PREREQ net.ase -> net.rose
+PREREQ net.rose -> net.cmise
+PREREQ net.cmise -> net.cmip
+PREREQ net.app_association -> net.acse
+PREREQ net.cmip -> net.osi_mgmt_model
+PREREQ net.osi_mgmt_model -> net.cmot { strength: recommended }
+PREREQ net.fcaps -> net.osi_mgmt_model { strength: recommended }
+PREREQ net.yang -> net.yang_path
+PREREQ net.yang_path -> net.datastore
+PREREQ net.datastore -> net.netconf
+PREREQ net.snmp -> net.netconf { strength: recommended
+  why: "NETCONF se comprend par ce qu'il corrige à SNMP" }
+PREREQ net.netconf -> net.sdn
+PREREQ net.snmp -> net.streaming_telemetry { strength: recommended }
+PREREQ net.noc -> net.post_mortem
+PREREQ net.observability -> net.aiops
+PREREQ net.interface_counter -> net.observability { strength: recommended }
+PREREQ net.haas -> net.wcnaas
+PREREQ net.cabling -> net.network_interface { strength: recommended }
+PREREQ net.managed_node -> net.tco
+PREREQ net.traffic_flow -> net.erlang
+
+# ---------------------------------------------------------------- motifs et analogies
+# Le support écrit noir sur blanc que « YANG joue vis-à-vis de NETCONF le rôle
+# que SMI joue pour SNMP ». Ce motif rend la phrase vérifiable : un protocole
+# d'administration s'appuie sur une notation pour décrire ce qu'il manipule, et
+# consulte une structure qui le contient.
+PATTERN pat.managed_object_model "Protocole d'administration, sa notation et son dépôt" {
+  vars: { P: rule, N: rule, S: state }
+  P uses N
+  P consults S
+}
+
+OCCURS pat.managed_object_model { P = net.snmp, N = net.smi, S = net.mib }
+OCCURS pat.managed_object_model { P = net.netconf, N = net.yang, S = net.datastore }
+OCCURS pat.key_value_table { T = net.datastore, K = net.yang_path, V = net.interface_counter }
+OCCURS pat.key_value_table { T = net.rmon, K = net.oid, V = net.interface_counter }
+
+ALIGN net.yang ~analogous net.smi via pat.managed_object_model {
+  why: "la notation qui décrit ce que le protocole manipule, à trente ans d'écart" }
+ALIGN net.datastore ~analogous net.mib via pat.managed_object_model {
+  why: "le dépôt que le protocole consulte : variable par variable hier, d'un bloc aujourd'hui" }
+ALIGN net.rmon ~specializes net.mib {
+  why: "une base d'informations spécialisée dans la surveillance à distance" }
+ALIGN net.datastore ~analogous prog.environment via pat.key_value_table {
+  why: "un chemin nommé mène à une valeur, comme un nom de variable à son contenu" }
+
+# Un organisme, pour que la famille « Organismes de normalisation » ne reste pas
+# vide : une famille sans aucune notion est une famille qu'on n'a pas éprouvée.
+NOTION net.dmtf : net.organisation {
+  name: "DMTF"
+  alias: ["Distributed Management Task Force", "Desktop Management Task Force"]
+  definition: "Consortium industriel à l'origine des normes de gestion des postes de travail et des systèmes d'entreprise."
+  level: advanced
+  source: [cours.admin4gi@"page 204"]
+}
+PREREQ net.dmtf -> net.wbem { strength: recommended
+  why: "WBEM se comprend mieux en sachant qui l'a produit et pourquoi" }

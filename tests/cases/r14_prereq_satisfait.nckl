@@ -1,0 +1,11 @@
+# Le même cours, mais le prérequis est enseigné d'abord : rien à signaler.
+NOTION net.base : net.identifier { name: "Base" source: [rfc.1] designates -> net.chose }
+NOTION net.avance : net.identifier { name: "Avancé" source: [rfc.1] designates -> net.chose }
+NOTION net.chose : net.connection_point { name: "Chose" source: [rfc.1] }
+PREREQ net.base -> net.avance
+
+COURS net.c1 "Cours d'essai" {
+  objectif: ["Montrer que l'ordre du cours suffit"]
+  SEANCE "Première" { enseigne -> net.base }
+  SEANCE "Seconde" { enseigne -> net.avance }
+}
