@@ -8,7 +8,10 @@ from rdflib.namespace import DCTERMS, OWL, PROV, RDF, RDFS, SKOS, XSD
 from .ast import SRef
 from .model import COMPOSITION, Model
 
-BASE = "https://example.org/nckl/"  # espace de noms provisoire, à fixer
+BASE = "https://dominique-bria.github.io/nckl/"  # espace de noms stable : ne plus changer
+# Les identifiants ci-dessous sont des noms, pas des adresses à joindre : rien n'a besoin
+# d'être publié pour que la compilation, SHACL et le paquet hors ligne fonctionnent.
+# Changer BASE renomme toutes les notions et invalide les instantanés R9.
 NCL = Namespace(BASE + "ns#")
 NID = Namespace(BASE + "id/")
 NNAT = Namespace(BASE + "nature/")

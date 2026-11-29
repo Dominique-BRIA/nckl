@@ -16,7 +16,8 @@ Homonymie « adresse IP » détectée puis déclarée ; analogie réseau↔progr
 1. **IA gratuite** : vérifier les conditions du palier gratuit (réutilisation des cours envoyés). Garder le fournisseur derrière une interface.
 2. **Physique** : la dynamique continue n'est pas modélisée ; à traiter avant d'ouvrir ce domaine.
 3. **Calibrage du transfert** : discret pour l'instant ; il faudra des données d'apprenants.
-4. **URI** : `example.org` provisoire, à remplacer par votre domaine.
+4. **URI** : fixée à `https://dominique-bria.github.io/nckl/` (29/11/2026). C'est un nom,
+   pas une adresse à joindre ; la changer renommerait toutes les notions.
 5. **Ingestion PDF** : conçue (SPEC §6), non codée — prochaine étape logique avec 2–3 vrais cours.
 
 Fichiers : SPEC.md, DECISIONS.md, code `nckl/`, tests `tests/`, corpus `corpus/`.

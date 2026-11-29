@@ -60,5 +60,10 @@ Un cas de test est un fichier NCKL qui marque ses propres lignes fautives par
 
 Prototype de référence qui tourne : 97 tests, 60 notions, 4 domaines, 0 erreur.
 Pas encore fait : l'ingestion des cours PDF (conçue, voir `docs/SPEC.md` §6), la
-dynamique continue pour la physique, le calibrage du transfert, et le
-remplacement des URI `example.org`. Voir `docs/REPORT.md`.
+dynamique continue pour la physique, et le calibrage du transfert.
+Voir `docs/REPORT.md` et le plan dans `docs/PLAN.md`.
+
+L'espace de noms des identifiants RDF est `https://dominique-bria.github.io/nckl/`.
+C'est un nom stable, pas une adresse à joindre : rien n'a besoin d'être en ligne.
+Le changer renommerait toutes les notions et invaliderait les instantanés de
+version, donc il est fixé.

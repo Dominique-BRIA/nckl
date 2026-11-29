@@ -47,4 +47,4 @@ Extraction texte/structure gratuite → appariement lexical noms/alias → règl
 `python3 -m nckl.compiler core domains corpus [-o out] [--snapshot-in f] [--snapshot-out f] [--pack f.sqlite] [--path notion]` · tests : `python3 -m pytest tests`.
 
 ## 8. Limites connues
-Dynamique continue (physique) ; calibration numérique du transfert ; URI `example.org` provisoires ; pas d'inférence OWL ; ingestion PDF non implémentée ; une seule langue (français).
+Dynamique continue (physique) ; calibration numérique du transfert ; pas d'inférence OWL ; ingestion PDF non implémentée ; une seule langue (français).
