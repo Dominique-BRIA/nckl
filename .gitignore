@@ -10,3 +10,5 @@ out/
 .vscode/
 site/
 pack.sqlite
+exercices.json
+pack.json
