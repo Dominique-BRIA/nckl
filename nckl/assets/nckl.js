@@ -1,0 +1,154 @@
+/* NCKL — navigation, recherche et thème. Aucune dépendance, aucun module :
+ * le site doit s'ouvrir aussi bien depuis un serveur que par double-clic sur
+ * le disque, et `fetch` comme les modules ES sont bloqués sur file://.
+ * Les données arrivent donc par data.js, qui pose window.NCKL_DATA.
+ */
+(function () {
+  "use strict";
+
+  var D = window.NCKL_DATA || { notions: [], labels: {}, base: "" };
+
+  /* ----------------------------------------------------------------- thème */
+  var KEY_THEME = "nckl.theme";
+  function applyTheme(t) {
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    else document.documentElement.removeAttribute("data-theme");
+  }
+  try { applyTheme(localStorage.getItem(KEY_THEME)); } catch (e) { /* mode privé */ }
+
+  function cycleTheme() {
+    var cur = document.documentElement.getAttribute("data-theme");
+    var next = cur === "dark" ? "light" : cur === "light" ? "" : "dark";
+    applyTheme(next);
+    try { next ? localStorage.setItem(KEY_THEME, next) : localStorage.removeItem(KEY_THEME); }
+    catch (e) { /* ignore */ }
+    var b = document.getElementById("theme-btn");
+    if (b) b.textContent = next === "dark" ? "Thème sombre"
+      : next === "light" ? "Thème clair" : "Thème du système";
+  }
+  window.ncklCycleTheme = cycleTheme;
+
+  /* ------------------------------------------------------------- recherche */
+  function norm(s) {
+    return (s || "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .toLowerCase().replace(/[\s\-_']+/g, " ").trim();
+  }
+
+  // Index plat : une entrée par libellé (nom ou alias). Un libellé partagé par
+  // plusieurs notions est une ambiguïté : on la signale, on ne tranche pas.
+  var entries = [];
+  var byLabel = {};
+  (D.notions || []).forEach(function (n) {
+    var labels = [n.name].concat(n.aliases || []);
+    labels.forEach(function (lab) {
+      var k = norm(lab);
+      (byLabel[k] = byLabel[k] || []).push(n);
+      entries.push({ k: k, label: lab, n: n, isAlias: lab !== n.name });
+    });
+  });
+
+  function search(q, limit) {
+    var nq = norm(q);
+    if (!nq) return [];
+    var starts = [], has = [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      var p = e.k.indexOf(nq);
+      if (p === 0) starts.push(e);
+      else if (p > 0) has.push(e);
+    }
+    var all = starts.concat(has), seen = {}, out = [];
+    for (var j = 0; j < all.length && out.length < (limit || 12); j++) {
+      var key = all[j].n.id + "|" + all[j].k;
+      if (seen[key]) continue;
+      seen[key] = 1;
+      out.push(all[j]);
+    }
+    return out;
+  }
+  window.ncklSearch = search;
+
+  function mountSearch(root) {
+    var input = root.querySelector("input");
+    var list = root.querySelector(".search-results");
+    if (!input || !list) return;
+    var idx = -1;
+
+    function render(items) {
+      list.innerHTML = "";
+      idx = -1;
+      items.forEach(function (e) {
+        var a = document.createElement("a");
+        a.href = D.base + "n/" + e.n.id + ".html";
+        var amb = byLabel[e.k].length > 1;
+        a.innerHTML = "";
+        var strong = document.createElement("span");
+        strong.textContent = e.n.name;
+        a.appendChild(strong);
+        var meta = document.createElement("span");
+        meta.className = "small muted";
+        meta.textContent = " · " + (D.labels[e.n.family] || e.n.domain)
+          + (e.isAlias ? ' — appelé aussi « ' + e.label + ' »' : "");
+        a.appendChild(meta);
+        if (amb) {
+          var w = document.createElement("div");
+          w.className = "amb";
+          w.textContent = "« " + e.label + " » désigne aussi "
+            + byLabel[e.k].filter(function (x) { return x.id !== e.n.id; })
+              .map(function (x) { return x.name; }).join(", ");
+          a.appendChild(w);
+        }
+        list.appendChild(a);
+      });
+    }
+
+    input.addEventListener("input", function () { render(search(input.value)); });
+    input.addEventListener("keydown", function (ev) {
+      var items = list.querySelectorAll("a");
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!items.length) return;
+        if (idx >= 0) items[idx].classList.remove("on");
+        idx = (idx + (ev.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[idx].classList.add("on");
+        items[idx].scrollIntoView({ block: "nearest" });
+      } else if (ev.key === "Enter") {
+        if (idx >= 0 && items[idx]) { ev.preventDefault(); items[idx].click(); }
+      } else if (ev.key === "Escape") {
+        input.value = ""; render([]); input.blur();
+      }
+    });
+    document.addEventListener("click", function (ev) {
+      if (!root.contains(ev.target)) render([]);
+    });
+  }
+
+  /* ------------------------------------------------------------- démarrage */
+  function ready(fn) {
+    if (document.readyState !== "loading") fn();
+    else document.addEventListener("DOMContentLoaded", fn);
+  }
+
+  ready(function () {
+    var s = document.querySelector(".search");
+    if (s) mountSearch(s);
+    var b = document.getElementById("theme-btn");
+    if (b) {
+      b.addEventListener("click", cycleTheme);
+      var cur = document.documentElement.getAttribute("data-theme");
+      b.textContent = cur === "dark" ? "Thème sombre" : cur === "light" ? "Thème clair"
+        : "Thème du système";
+    }
+    // Raccourci : « / » place le curseur dans la recherche.
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "/" && document.activeElement.tagName !== "INPUT") {
+        var i = document.querySelector(".search input");
+        if (i) { ev.preventDefault(); i.focus(); }
+      }
+    });
+    // Hors ligne : on n'enregistre le service worker que servi en http(s).
+    if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+      navigator.serviceWorker.register(D.base + "sw.js").catch(function () { });
+    }
+  });
+})();

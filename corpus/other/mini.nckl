@@ -8,7 +8,7 @@ NOTION prog.address : prog.identifier { name: "Adresse mémoire" source: [src.mi
 NOTION prog.process : prog.entity { name: "Processus" source: [src.mini] }
 OCCURS pat.key_value_table { T = prog.symbol_table, K = prog.var_name, V = prog.address }
 OCCURS pat.id_resolution { T = prog.symbol_table, A = prog.var_name, B = prog.address, X = prog.process }
-OCCURS pat.key_value_table { T = net.arp_cache, K = net.ipv4_address, V = net.mac_address }
+# L'occurrence du cache ARP est déclarée dans corpus/net/round1.nckl.
 ALIGN net.ipv4_address ~analogous prog.var_name via pat.key_value_table { why: "clé de recherche vers une adresse de niveau inférieur" }
 ALIGN net.mac_address ~analogous prog.address via pat.key_value_table
 

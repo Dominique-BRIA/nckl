@@ -1,0 +1,14 @@
+# La même occurrence déclarée deux fois : la seconde ne doit rien ajouter,
+# sinon schémas, exercices et analogies se dédoublent en silence.
+NOTION net.arp_cache : net.structure {
+  name: "Cache ARP"
+  source: [rfc.1]
+  has_key -> net.ip
+  has_value -> net.mac
+}
+NOTION net.ip : net.identifier { name: "IP" source: [rfc.1] designates -> net.itf }
+NOTION net.mac : net.identifier { name: "MAC" source: [rfc.1] designates -> net.itf }
+NOTION net.itf : net.connection_point { name: "Interface" source: [rfc.1] }
+
+OCCURS pat.key_value_table { T = net.arp_cache, K = net.ip, V = net.mac }
+OCCURS pat.key_value_table { T = net.arp_cache, K = net.ip, V = net.mac }  # !W604

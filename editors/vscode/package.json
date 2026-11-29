@@ -1,0 +1,26 @@
+{
+  "name": "nckl",
+  "displayName": "NCKL",
+  "description": "Coloration syntaxique des fichiers .nckl (bibliothèque normalisée de notions)",
+  "version": "0.2.0",
+  "publisher": "dominique-bria",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "nckl",
+        "aliases": ["NCKL"],
+        "extensions": [".nckl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "nckl",
+        "scopeName": "source.nckl",
+        "path": "./syntaxes/nckl.tmLanguage.json"
+      }
+    ]
+  }
+}

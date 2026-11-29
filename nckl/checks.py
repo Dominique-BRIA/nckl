@@ -288,6 +288,7 @@ def check_patterns(m: Model, diags: Diags) -> None:
 
 def check_occurs(m: Model, diags: Diags) -> None:
     valid = []
+    seen_occ: dict = {}
     for o in m.occurs:
         p = m.patterns.get(o.pattern)
         if p is None:
@@ -332,6 +333,15 @@ def check_occurs(m: Model, diags: Diags) -> None:
                       o.file, o.line, o.pattern)
             ok = False
         if ok:
+            # La même occurrence déclarée deux fois dédouble tout ce qui en
+            # découle : schémas, exercices, analogies. On la signale et on ne
+            # la garde qu'une fois.
+            key = (o.pattern, tuple(sorted(o.bindings.items())))
+            if key in seen_occ:
+                diags.warn("W604", f"occurrence déjà déclarée ({seen_occ[key]}).",
+                           o.file, o.line, o.pattern)
+                continue
+            seen_occ[key] = f"{o.file}:{o.line}"
             valid.append(o)
     m.occurs_valid = valid
 

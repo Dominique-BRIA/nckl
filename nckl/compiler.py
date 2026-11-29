@@ -85,6 +85,9 @@ def main(argv=None) -> int:
     ap.add_argument("--snapshot-out", help="écrire l'instantané des notions validées")
     ap.add_argument("--pack", help="écrire le paquet SQLite hors ligne")
     ap.add_argument("--path", help="afficher le parcours d'apprentissage vers cette notion")
+    ap.add_argument("--site", help="écrire le site de consultation hors ligne dans ce dossier")
+    ap.add_argument("--exercises", help="écrire les exercices engendrés dans ce fichier JSON")
+    ap.add_argument("--pack-version", default="0", help="numéro du paquet et du cache du site")
     args = ap.parse_args(argv)
     res = compile_paths(args.paths)
     if res.model is not None and args.snapshot_in:
@@ -114,8 +117,20 @@ def main(argv=None) -> int:
                 json.dumps(snapshot(res.model), indent=1, ensure_ascii=False), encoding="utf-8")
         if args.pack:
             from .pack import build_pack
-            build_pack(res.model, Path(args.pack))
+            build_pack(res.model, Path(args.pack), args.pack_version)
             print(f"écrit : {args.pack}")
+        if args.site:
+            from .site import build_site
+            info = build_site(res.model, args.site, args.pack_version)
+            print(f"écrit : {info['dossier']} — {info['pages']} pages, "
+                  f"{info['exercices']} exercices")
+        if args.exercises:
+            import json
+            from .exercises import build_exercises, stats
+            exos = build_exercises(res.model)
+            Path(args.exercises).write_text(
+                json.dumps(exos, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"écrit : {args.exercises} — {stats(exos)['total']} exercices")
         if args.path:
             from .path import learning_path
             for i, st in enumerate(learning_path(res.model, args.path), 1):

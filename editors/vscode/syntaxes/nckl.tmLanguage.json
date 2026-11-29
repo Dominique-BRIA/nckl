@@ -1,0 +1,118 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "NCKL",
+  "scopeName": "source.nckl",
+  "patterns": [
+    { "include": "#test-marker" },
+    { "include": "#comment" },
+    { "include": "#declaration" },
+    { "include": "#transition" },
+    { "include": "#align-kind" },
+    { "include": "#nature" },
+    { "include": "#field" },
+    { "include": "#attribute" },
+    { "include": "#relation-link" },
+    { "include": "#state" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#constant" },
+    { "include": "#qualified-id" }
+  ],
+  "repository": {
+    "test-marker": {
+      "comment": "Marqueur de cas de test : # !R6.trivial \"extrait du message\"",
+      "match": "(#)\\s*(!\\s*[A-Za-z0-9_.]+)(\\s*\"[^\"]*\")?",
+      "captures": {
+        "1": { "name": "punctuation.definition.comment.nckl" },
+        "2": { "name": "keyword.control.test-marker.nckl" },
+        "3": { "name": "string.quoted.double.nckl" }
+      }
+    },
+    "comment": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.nckl"
+    },
+    "declaration": {
+      "comment": "Mot-clé de déclaration suivi de son identifiant",
+      "match": "\\b(NATURE|DOMAIN|FAMILY|RELATION|NOTION|COMPOSITION|SOURCE|PREREQ|PATTERN|OCCURS|ALIGN|MACHINE|HOMONYM|TAGS)\\b(?:\\s+([a-z_][a-z0-9_]*(?:\\.[a-z0-9_]+)*))?",
+      "captures": {
+        "1": { "name": "keyword.other.declaration.nckl" },
+        "2": { "name": "entity.name.type.nckl" }
+      }
+    },
+    "transition": {
+      "comment": "ÉTAT --événement [garde] / \"action\"--> ÉTAT",
+      "begin": "\\b([A-Z][A-Z0-9_]*)\\s*(--)",
+      "end": "(-->)\\s*([A-Z][A-Z0-9_]*)",
+      "beginCaptures": {
+        "1": { "name": "entity.name.tag.state.nckl" },
+        "2": { "name": "keyword.operator.transition.nckl" }
+      },
+      "endCaptures": {
+        "1": { "name": "keyword.operator.transition.nckl" },
+        "2": { "name": "entity.name.tag.state.nckl" }
+      },
+      "patterns": [
+        { "include": "#string" },
+        { "match": "/", "name": "keyword.operator.action.nckl" },
+        { "include": "#qualified-id" }
+      ]
+    },
+    "align-kind": {
+      "match": "~(equivalent|analogous|specializes|uses)\\b",
+      "name": "keyword.operator.align.nckl"
+    },
+    "nature": {
+      "comment": "Les 9 natures universelles, plus any et composition",
+      "match": "\\b(entity|identifier|datum|rule|operation|state|quantity|event|role|any|composition)\\b",
+      "name": "support.type.nature.nckl"
+    },
+    "field": {
+      "comment": "champ: valeur",
+      "match": "\\b(name|alias|definition|level|source|status|reviewed_by|version|abstract|tags|parts|question|attrs|from|to|inverse|inverse_label|acyclic|same_family|style|type|ref|title|strength|why|vars|initial|final|hint|grain|unit|scope|layer|size_bits)\\s*(:)",
+      "captures": {
+        "1": { "name": "variable.other.field.nckl" },
+        "2": { "name": "punctuation.separator.key-value.nckl" }
+      }
+    },
+    "attribute": {
+      "comment": "attribut = valeur",
+      "match": "\\b([a-z_][a-z0-9_]*)\\s*(=)\\s*",
+      "captures": {
+        "1": { "name": "variable.other.attribute.nckl" },
+        "2": { "name": "keyword.operator.assignment.nckl" }
+      }
+    },
+    "relation-link": {
+      "comment": "relation -> cible, cible",
+      "match": "\\b([a-z_][a-z0-9_]*)\\s*(->)",
+      "captures": {
+        "1": { "name": "entity.name.function.relation.nckl" },
+        "2": { "name": "keyword.operator.link.nckl" }
+      }
+    },
+    "state": {
+      "match": "\\b[A-Z][A-Z0-9_]*\\b",
+      "name": "entity.name.tag.state.nckl"
+    },
+    "string": {
+      "name": "string.quoted.double.nckl",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.nckl" }]
+    },
+    "number": {
+      "match": "(?<![\\w.])-?[0-9]+\\b",
+      "name": "constant.numeric.nckl"
+    },
+    "constant": {
+      "match": "\\b(true|false|stub|proposed|validated|deprecated|introductory|intermediate|advanced|essential|recommended)\\b",
+      "name": "constant.language.nckl"
+    },
+    "qualified-id": {
+      "comment": "identifiant qualifié domaine.nom",
+      "match": "\\b[a-z_][a-z0-9_]*(\\.[a-z0-9_]+)+\\b",
+      "name": "entity.name.type.reference.nckl"
+    }
+  }
+}

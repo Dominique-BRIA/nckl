@@ -7,5 +7,6 @@ out/
 *.sqlite
 *.trig
 *.ttl
-snapshot*.json
 .vscode/
+site/
+pack.sqlite
