@@ -123,6 +123,40 @@
     });
   }
 
+  /* ------------------------------------------------ nouvelle version du corpus */
+  // Lot 7 : l'appareil demande le manifeste du paquet et compare les numéros.
+  // Il ne télécharge rien de lui-même et ne bloque rien : il propose de
+  // recharger, et l'apprenant décide. La progression, tenue à part et en ajout
+  // seul, survit au remplacement.
+  function checkForUpdate() {
+    fetch(D.base + "pack.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) {
+        if (!m || !m.version || !D.pack || m.version === D.pack) return;
+        var bar = document.createElement("div");
+        bar.className = "notice";
+        bar.textContent = "Une version plus récente du corpus est publiée ("
+          + m.version + ", " + (m.notions || "?") + " notions). ";
+        var b = document.createElement("button");
+        b.className = "primary";
+        b.type = "button";
+        b.textContent = "Recharger";
+        b.addEventListener("click", function () {
+          if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.getRegistrations().then(function (rs) {
+              return Promise.all(rs.map(function (r) { return r.unregister(); }));
+            }).then(function () { location.reload(); });
+          } else {
+            location.reload();
+          }
+        });
+        bar.appendChild(b);
+        var main = document.querySelector("main.wrap");
+        if (main) main.insertBefore(bar, main.firstChild);
+      })
+      .catch(function () { /* hors ligne : on ne dit rien */ });
+  }
+
   /* ------------------------------------------------------------- démarrage */
   function ready(fn) {
     if (document.readyState !== "loading") fn();
@@ -149,6 +183,7 @@
     // Hors ligne : on n'enregistre le service worker que servi en http(s).
     if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
       navigator.serviceWorker.register(D.base + "sw.js").catch(function () { });
+      checkForUpdate();
     }
   });
 })();

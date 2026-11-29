@@ -76,14 +76,48 @@ def clean(text: str) -> str:
 
 
 SENT = re.compile(r"(?<=[.;:!?])\s+(?=[A-ZÀ-Ý0-9])")
+ENDS_SENTENCE = re.compile(r"[.;:!?»)]\s*$")
+STARTS_UPPER = re.compile(r"^[A-ZÀ-Ý0-9]")
+
+
+def paragraphs(text: str) -> list[str]:
+    """Recolle les lignes en paragraphes.
+
+    Un PDF ne donne pas de ligne vide entre les paragraphes : il donne une ligne
+    par ligne imprimée. Sans ce recollage, le titre du chapitre reste collé à la
+    première phrase et aucune définition n'est plus reconnue.
+
+    La règle : on continue le paragraphe tant que la ligne suivante commence en
+    minuscule et que la précédente ne se termine pas par une ponctuation de fin.
+    Une ligne qui commence par une majuscule après une ligne sans ponctuation
+    est un titre ou une nouvelle phrase, donc une coupure. Quand le doute
+    subsiste, on coupe : un passage trop court fait perdre une proposition,
+    un passage mal collé en fabrique une fausse.
+    """
+    out, cur = [], []
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line:
+            if cur:
+                out.append(" ".join(cur))
+                cur = []
+            continue
+        if cur and not ENDS_SENTENCE.search(cur[-1]) and not STARTS_UPPER.match(line):
+            cur.append(line)
+            continue
+        if cur:
+            out.append(" ".join(cur))
+        cur = [line]
+    if cur:
+        out.append(" ".join(cur))
+    return out
 
 
 def passages(pages: list[tuple[int, str]]) -> list[dict]:
     """Découpe en phrases, en gardant la page : c'est le localisateur de la source."""
     out = []
     for page, raw in pages:
-        txt = clean(raw)
-        for block in txt.split("\n\n"):
+        for block in paragraphs(clean(raw)):
             block = " ".join(block.split())
             if len(block) < 25:
                 continue

@@ -245,3 +245,45 @@ def test_le_resultat_de_l_ingestion_compile_avec_le_corpus(tmp_path):
     produit = out / "cours-nouveau.propose.nckl"
     res = compile_paths(PATHS + [produit], run_shacl_stage=False)
     assert not res.diags.errors, "\n".join(map(str, res.diags.errors[:5]))
+
+
+# ------------------------------------------------------------------ PDF
+PDF = ROOT / "tests" / "fixtures" / "cours-seuils.pdf"
+
+
+def test_un_vrai_pdf_est_lu_et_decoupe():
+    """Un PDF ne met pas de ligne vide entre ses paragraphes : il donne des lignes.
+
+    Sans recollage, le titre du chapitre reste collé à la première phrase et
+    plus aucune définition n'est reconnue. C'est le défaut que ce test garde.
+    """
+    pages = extract_text(PDF)
+    assert len(pages) == 1
+    ps = passages(pages)
+    textes = [p["text"] for p in ps]
+    assert any(t.startswith("Le seuil d'alerte est") for t in textes), (
+        "la définition doit commencer le passage, pas suivre le titre du chapitre")
+    assert all(p["page"] == 1 for p in ps)
+
+
+def test_les_notions_d_un_pdf_sont_proposees(model):
+    ing = Ingestor(model, "net", "src.internal")
+    props_pdf = [p for p in ing.run(passages(extract_text(PDF))) if p.kind == "notion"]
+    par_nom = {p.label: p for p in props_pdf}
+    assert ": net.property" in par_nom["Seuil d'alerte"].nckl
+    assert ": net.actor" in par_nom["Sonde"].nckl
+    assert ": net.event" in par_nom["Depassement de seuil"].nckl
+    for p in props_pdf:
+        assert 'page 1' in p.nckl, "la page du PDF doit servir de localisateur de source"
+
+
+def test_le_recollage_des_lignes():
+    from nckl.ingest import paragraphs
+    # une ligne qui continue en minuscule appartient au même paragraphe
+    assert paragraphs("La sonde est un equipement qui\nreleve une mesure.") == [
+        "La sonde est un equipement qui releve une mesure."]
+    # une majuscule après une ligne sans ponctuation ouvre un paragraphe
+    assert paragraphs("Chapitre 3 - Supervision\nLe seuil est une grandeur.") == [
+        "Chapitre 3 - Supervision", "Le seuil est une grandeur."]
+    # une ponctuation de fin ferme le paragraphe
+    assert paragraphs("Fin de phrase.\nautre chose") == ["Fin de phrase.", "autre chose"]

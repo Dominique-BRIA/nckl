@@ -117,8 +117,14 @@ def main(argv=None) -> int:
                 json.dumps(snapshot(res.model), indent=1, ensure_ascii=False), encoding="utf-8")
         if args.pack:
             from .pack import build_pack
+            from .serve import write_manifest
             build_pack(res.model, Path(args.pack), args.pack_version)
-            print(f"écrit : {args.pack}")
+            # Le manifeste permet à un appareil de savoir s'il doit retélécharger,
+            # sans ouvrir le paquet : version, taille et empreinte suffisent.
+            man = write_manifest(Path(args.pack), args.pack_version,
+                                 {"notions": len(res.model.entities),
+                                  "domaines": len(res.model.domains)})
+            print(f"écrit : {args.pack}, {man}")
         if args.site:
             from .site import build_site
             info = build_site(res.model, args.site, args.pack_version)

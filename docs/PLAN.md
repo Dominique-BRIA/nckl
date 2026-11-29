@@ -1,5 +1,25 @@
 # Plan pour finir NCKL
 
+> **Où en est ce plan (29 novembre 2026).** Les huit lots ont été ouverts.
+> Sept sont terminés ; le lot 6, le corpus, est commencé et demande du travail
+> de contenu plus que du code. L'état réel, lot par lot, avec ce qui reste et à
+> qui, est dans [REPORT.md](REPORT.md) — ce fichier-ci reste le plan tel qu'il a
+> été arrêté, pour qu'on puisse juger ce qui a été tenu.
+>
+> Deux écarts assumés par rapport au plan, tous deux expliqués dans
+> [DECISIONS.md](DECISIONS.md) :
+>
+> - **Lot 1, les couleurs.** Le plan prévoyait une couleur par famille. Neuf
+>   teintes catégorielles ne se distinguent pas de façon fiable quand elles
+>   coexistent dans un même schéma, et la palette de référence interdit d'en
+>   inventer au-delà des siennes. C'est la *forme* du dessin et le mot écrit qui
+>   portent la nature (D19).
+> - **Lot 2, la technologie.** Le plan recommandait Next.js avec SQLite en
+>   WebAssembly. Le site est finalement statique, sans cadriciel ni étape de
+>   construction, avec ses données en JavaScript : il s'ouvre par double-clic
+>   depuis le disque autant que servi, et il n'a aucune dépendance à maintenir
+>   (D23).
+
 État au 29/11/2026 : le **noyau** est fait et vérifié (97 tests, 60 notions,
 4 domaines, 0 erreur). Ce qui est fait, c'est le langage et son compilateur —
 c'est-à-dire la moitié arrière du projet. Ce qui manque, c'est tout ce que

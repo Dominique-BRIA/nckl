@@ -1,0 +1,66 @@
+name: publier le site
+
+# Lot 7 : « vous publiez une correction le matin, les apprenants l'ont le soir ».
+# Le site est statique, donc la publication n'est qu'une construction suivie d'un
+# dépôt de fichiers. Le paquet SQLite et son manifeste partent avec, pour qu'une
+# future application mobile ait une adresse où regarder.
+#
+# Rien ne part si le corpus ne compile pas sans erreur : le pas de construction
+# échoue, et la version en ligne reste celle d'avant.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Numéro de paquet, daté et traçable
+        id: version
+        run: echo "v=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Construire le site, le paquet et son manifeste
+        run: |
+          python -m nckl.compiler core domains corpus \
+            --site site \
+            --pack site/pack.sqlite \
+            --exercises site/exercices.json \
+            --pack-version "${{ steps.version.outputs.v }}"
+
+      - name: Vérifier que le site ne pointe nulle part dans le vide
+        run: python -m pytest tests/test_site.py -q
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4
