@@ -1,0 +1,35 @@
+Chapitre 4 — Commutation et réseaux locaux virtuels
+
+Le commutateur est un équipement de la couche liaison qui relie plusieurs
+segments d'un même réseau local. Contrairement au concentrateur, il n'envoie une
+trame que sur le port où se trouve le destinataire.
+
+La table de commutation est une table qui associe chaque adresse MAC apprise au
+port physique par lequel elle a été vue. Elle se remplit toute seule : quand une
+trame arrive, le commutateur note l'adresse source et le port d'arrivée.
+
+L'apprentissage d'adresses est un mécanisme qui consiste à remplir la table de
+commutation à partir des trames reçues, sans aucune configuration.
+
+L'inondation est un mécanisme qui consiste à recopier une trame sur tous les
+ports sauf celui d'arrivée, lorsque le destinataire n'est pas encore connu.
+
+Le VLAN (Virtual Local Area Network) est un réseau local virtuel qui découpe un
+même équipement physique en plusieurs domaines de diffusion indépendants.
+
+L'étiquette 802.1Q est un identifiant de 12 bits qui voyage dans la trame et
+indique à quel réseau local virtuel elle appartient.
+
+La tempête de diffusion est une panne qui survient lorsque des trames de
+diffusion tournent indéfiniment dans une boucle entre commutateurs.
+
+Le protocole STP est un protocole de la couche liaison qui bloque certains liens
+afin de supprimer les boucles du réseau commuté.
+
+Le champ identifiant de VLAN porte le numéro du réseau local virtuel.
+
+L'adresse MAC est un identifiant de 48 bits d'une interface réseau. Elle est
+déjà connue du lecteur et ne devrait pas être proposée une seconde fois.
+
+Ce paragraphe ne définit rien du tout et ne devrait produire aucune proposition
+de notion, seulement du bruit que la chaîne doit savoir écarter.

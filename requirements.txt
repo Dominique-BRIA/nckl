@@ -2,3 +2,4 @@ lark>=1.1
 rdflib>=7.0
 pyshacl>=0.25
 pytest>=7.0
+pypdf>=4.0  # optionnel : seulement pour ingérer des cours en PDF
