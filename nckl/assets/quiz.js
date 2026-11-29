@@ -86,6 +86,22 @@
           });
           box.appendChild(row);
         }
+        // Contrôle explicite : on peut reprendre la question. Le cours insiste
+        // sur la tolérance au changement de décision — « éviter les
+        // perturbations associées à la difficulté de corriger ». La nouvelle
+        // tentative est enregistrée comme telle : on ne réécrit pas le passé.
+        var again = el("p", "again");
+        var rb = el("button", "ghost", "Reprendre cette question");
+        rb.type = "button";
+        rb.addEventListener("click", function () {
+          var frais = renderOne(q, onDone);
+          box.replaceWith(frais);
+          var first = frais.querySelector("button.choice");
+          if (first) first.focus();
+        });
+        again.appendChild(rb);
+        box.appendChild(again);
+
         P.paintMeters();
         if (onDone) onDone(!!c.correct);
       });
@@ -110,7 +126,10 @@
     score.textContent = questions.length + " question(s).";
     host.appendChild(score);
     questions.forEach(function (q) {
+      var compte = {};
       host.appendChild(renderOne(q, function (ok) {
+        if (compte[q.id]) return;   // une reprise ne regonfle pas le score affiché
+        compte[q.id] = 1;
         done++;
         if (ok) good++;
         score.textContent = done + " / " + questions.length + " — " + good + " juste(s).";

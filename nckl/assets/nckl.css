@@ -1,14 +1,28 @@
 /* NCKL — feuille de style unique du site.
  *
- * Décision de couleur (voir docs/DECISIONS.md, D19) : la nature d'une notion est
- * portée par la FORME du dessin et par le mot écrit, jamais par la couleur. Neuf
- * teintes catégorielles ne peuvent pas être distinguées de façon sûre quand elles
- * coexistent dans un même schéma, et une teinte inventée au-delà de la palette
- * validée est interdite. Il ne reste donc qu'une seule teinte à l'écran, le bleu,
- * réservée à la notion en vedette ; tout le reste est neutre.
+ * Elle applique les recommandations ergonomiques du cours d'IHM (AFNOR Z67-110,
+ * J.-M. Pujos / CNAM), dont les sept critères servent ici de grille :
  *
- * Les valeurs ci-dessous sont celles de la palette de référence, vérifiées par son
- * validateur en thème clair et en thème sombre.
+ *   Compatibilité    — vocabulaire de l'apprenant, conventions du web.
+ *   Guidage          — on sait toujours où l'on est et ce qu'on peut faire.
+ *   Homogénéité      — même chose au même endroit, dessinée pareil.
+ *   Souplesse        — thème, taille de texte, clavier ou doigt.
+ *   Contrôle explicite — rien ne part sans action, tout se reprend.
+ *   Gestion des erreurs — un état vide dit quoi faire, jamais « rien ».
+ *   Concision        — pas plus de sept éléments par groupe (Miller).
+ *
+ * Trois règles chiffrées du cours sont tenues ici :
+ *   — un texte en minuscules se lit 13 % plus vite qu'en majuscules (Tullis,
+ *     1988) : aucun « text-transform: uppercase » dans cette feuille ;
+ *   — une ligne se lit mieux entre 50 et 55 caractères : les blocs de prose
+ *     sont bornés à 62ch, les listes et tableaux restent larges ;
+ *   — loi de Fitts, T = I·log2(D/L) : au doigt, toute cible fait au moins
+ *     44 px, et les cibles fréquentes sont les plus grandes.
+ *
+ * Couleur (décision D19) : la nature d'une notion est portée par la FORME du
+ * dessin et par le mot écrit, jamais par la couleur — ce que le cours formule
+ * ainsi : « ce ne doit pas être le seul élément discriminant ». Une seule
+ * teinte à l'écran, validée en clair et en sombre.
  */
 
 :root {
@@ -31,8 +45,11 @@
   --warning: #fbb315;
   --serious: #f18a59;
   --critical: #dc3c3d;
-  --radius: 8px;
+  --radius: 10px;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --prose: 62ch;           /* 50-55 caractères visés, 62ch les atteint en pratique */
+  --touch: 44px;           /* cible minimale au doigt */
+  --gap: 14px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -73,7 +90,12 @@
   --m3: #1757ac;
 }
 
-* { box-sizing: border-box; }
+/* Souplesse : trois tailles de texte, parce qu'un amphi et un téléphone ne se
+   lisent pas à la même distance. */
+:root[data-size="grand"] { font-size: 112.5%; }
+:root[data-size="tres-grand"] { font-size: 125%; }
+
+*, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -81,61 +103,196 @@ body {
   margin: 0;
   background: var(--plane);
   color: var(--ink);
-  font: 16px/1.6 var(--sans);
+  font: 1rem/1.6 var(--sans);
+  overflow-wrap: break-word;          /* rien ne doit déborder de l'écran */
 }
+
+img, svg, table, pre { max-width: 100%; }
 
 a { color: var(--accent); text-decoration: none; }
 a:hover, a:focus-visible { text-decoration: underline; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ----------------------------------------------------------------- ossature */
+/* Guidage : le focus doit se voir, au clavier comme à la navigation vocale. */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Contrôle explicite : aller droit au contenu sans traverser le menu. */
+.skip {
+  position: absolute; left: -9999px; top: 0; z-index: 100;
+  background: var(--surface); color: var(--ink);
+  border: 2px solid var(--accent); border-radius: 0 0 8px 0;
+  padding: 10px 16px; font-weight: 600;
+}
+.skip:focus { left: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ----------------------------------------------------------------- en-tête */
+/* Une seule rangée qui se replie. Le bouton « Menu » est un <details> sans
+   contenu : il ne sert qu'à ouvrir, et c'est la <nav> voisine qui apparaît.
+   Mettre la nav DANS le <details> la rendait invisible sur grand écran, car un
+   <details> fermé cache ses enfants quoi qu'en dise « display ». */
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.topbar .brand { font-weight: 650; letter-spacing: -0.01em; color: var(--ink); }
-.topbar nav { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
-.topbar nav a {
-  padding: 6px 10px; border-radius: 6px; color: var(--ink-2); font-size: 14px;
+.topbar-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  max-width: 1120px; margin: 0 auto; padding: 6px 12px 8px;
 }
-.topbar nav a:hover { background: var(--accent-wash); color: var(--accent); text-decoration: none; }
-.topbar nav a[aria-current="page"] { color: var(--ink); background: var(--plane); }
+.brand {
+  font-weight: 700; letter-spacing: -0.01em; color: var(--ink);
+  font-size: 1.05rem; flex: 0 0 auto; margin-right: auto;
+}
+.brand:hover { text-decoration: none; }
 
-.wrap { max-width: 920px; margin: 0 auto; padding: 24px 16px 72px; }
+.menu { flex: 0 0 auto; }
+.menu > summary {
+  list-style: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--touch); padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  font-size: 0.94rem; font-weight: 600; color: var(--ink);
+}
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary::after { content: "▾"; color: var(--ink-2); }
+.menu[open] > summary::after { content: "▴"; }
+
+.mainnav { display: none; flex-direction: column; order: 9; flex: 1 0 100%; }
+.menu[open] ~ .mainnav { display: flex; }
+.mainnav a {
+  display: flex; align-items: center;
+  min-height: var(--touch); padding: 0 12px;
+  border-radius: 8px; color: var(--ink); font-size: 0.97rem;
+}
+.mainnav a:hover { background: var(--accent-wash); color: var(--accent); text-decoration: none; }
+/* Guidage : la page courante se voit, et pas seulement par la couleur. */
+.mainnav a[aria-current="page"] {
+  background: var(--accent-wash); color: var(--accent-ink);
+  font-weight: 650; box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+button.icon {
+  min-width: var(--touch); min-height: var(--touch);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--ink); cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  font: inherit; font-size: 0.88rem; padding: 0 10px; white-space: nowrap;
+}
+button.icon:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ----------------------------------------------------------------- recherche */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+.search { position: relative; order: 8; flex: 1 0 100%; }
+.search input {
+  width: 100%; min-height: var(--touch); padding: 8px 12px;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--plane); color: var(--ink);
+  font: inherit; font-size: 1rem;      /* 16px : évite le zoom automatique sur iOS */
+}
+.search-results {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30;
+  max-height: 65vh; overflow: auto;
+  background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: 10px; box-shadow: 0 12px 32px var(--border);
+}
+.search-results:empty { display: none; }
+.search-results a, .search-results .none {
+  display: block; padding: 10px 12px; color: var(--ink);
+  border-top: 1px solid var(--line); min-height: var(--touch);
+}
+.search-results a:first-child, .search-results .none:first-child { border-top: 0; }
+.search-results a:hover, .search-results a.on { background: var(--accent-wash); text-decoration: none; }
+/* Gestion des erreurs : un résultat vide dit quoi faire, il ne reste pas muet. */
+.search-results .none { color: var(--ink-2); font-size: 0.9rem; }
+.search-results .count {
+  padding: 6px 12px; font-size: 0.8rem; color: var(--ink-2);
+  background: var(--plane); border-bottom: 1px solid var(--line);
+}
+.search-results .amb { color: var(--serious); font-size: 0.8rem; margin-top: 2px; }
+
+/* À partir de 900 px tout tient sur une rangée : le bouton « Menu » disparaît,
+   la navigation s'aligne, la recherche reprend sa place à droite. */
+@media (min-width: 900px) {
+  .topbar-row { flex-wrap: nowrap; padding: 6px 12px; }
+  .brand { margin-right: 4px; }
+  .menu { display: none; }
+  .mainnav {
+    display: flex; flex-direction: row; order: 0; flex: 1 1 auto;
+    gap: 2px; flex-wrap: wrap; min-width: 0;
+  }
+  .mainnav a { min-height: 38px; padding: 0 10px; font-size: 0.9rem; color: var(--ink-2); }
+  .mainnav a[aria-current="page"] { box-shadow: none; color: var(--accent-ink); }
+  .search { order: 0; flex: 0 1 280px; min-width: 150px; }
+  /* Les réglages se rangent à droite, après le contenu de navigation :
+     ils servent rarement, la navigation sert à chaque page. */
+  .tools { order: 1; }
+}
+
+/* ----------------------------------------------------------------- page */
+.wrap { max-width: 1120px; margin: 0 auto; padding: 18px 12px 72px; }
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 18px 20px;
-  margin: 0 0 16px;
+  padding: 16px 18px;
+  margin: 0 0 var(--gap);
 }
-h1 { font-size: 26px; line-height: 1.25; margin: 0 0 4px; letter-spacing: -0.02em; }
-h2 { font-size: 19px; margin: 28px 0 10px; letter-spacing: -0.01em; }
-h3 { font-size: 15px; margin: 18px 0 6px; color: var(--ink-2); font-weight: 650;
-     text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* Lisibilité : la prose est bornée, les grilles et tableaux restent larges. */
+h1, h2, h3, p, ul, ol, blockquote { max-width: var(--prose); }
+.card > ul.grid, .card > table, .diagram, .twin, ul.grid, table.data { max-width: none; }
+
+h1 { font-size: clamp(1.4rem, 1.1rem + 1.4vw, 1.8rem); line-height: 1.22;
+     margin: 0 0 6px; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.12rem, 1rem + 0.6vw, 1.3rem); margin: 26px 0 10px;
+     letter-spacing: -0.01em; line-height: 1.3; }
+h3 { font-size: 0.95rem; margin: 16px 0 6px; color: var(--ink-2); font-weight: 650;
+     letter-spacing: 0.01em; }     /* pas de majuscules : 13 % de lecture en moins */
 p { margin: 0 0 10px; }
-.sub { color: var(--ink-2); font-size: 14px; margin: 0 0 12px; }
-.lede { font-size: 17px; }
+.sub { color: var(--ink-2); font-size: 0.88rem; margin: 0 0 10px; }
+.lede { font-size: 1.05rem; }
 .muted { color: var(--ink-2); }
-.small { font-size: 13px; }
-.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.spread { display: flex; gap: 16px; flex-wrap: wrap; }
-.spread > * { flex: 1 1 260px; min-width: 0; }
+.small { font-size: 0.85rem; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* Homogénéité : une seule grille pour toutes les listes de cartes, donc jamais
+   de rangée orpheline qui donne l'impression d'un défaut d'affichage. */
+.spread, ul.grid {
+  display: grid; gap: 10px; margin: 0; padding: 0; list-style: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { padding: 4px 0; }
+.item {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  min-height: var(--touch); padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--raised); color: var(--ink); height: 100%;
+}
+.item:hover { border-color: var(--accent); text-decoration: none; }
+.item .nm { font-weight: 600; }
+.item .ds { color: var(--ink-2); font-size: 0.83rem; }
 
 /* ----------------------------------------------------------------- étiquettes */
 .tag {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 2px 9px; border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--plane);
-  color: var(--ink-2);
-  font-size: 12px; white-space: nowrap;
+  padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--plane);
+  color: var(--ink-2); font-size: 0.78rem; white-space: nowrap;
 }
 .tag.is-accent { border-color: var(--accent); color: var(--accent); background: var(--accent-wash); }
-/* Statut : couleur + mot, jamais la couleur seule. */
+/* Statut : couleur ET mot, jamais la couleur seule. */
 .tag.st-validated { color: var(--good); border-color: var(--good); }
 .tag.st-proposed { color: var(--ink-2); }
 .tag.st-stub { color: var(--serious); border-color: var(--serious); }
@@ -154,58 +311,26 @@ p { margin: 0 0 10px; }
 .shape-key.k-quantity { border-bottom-width: 4px; }
 .shape-key.k-rule { border-width: 2.5px; }
 
-/* ----------------------------------------------------------------- listes */
-ul.plain, ul.grid { list-style: none; margin: 0; padding: 0; }
-ul.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-ul.plain li { padding: 4px 0; }
-.item {
-  display: block; padding: 10px 12px;
-  border: 1px solid var(--border); border-radius: 6px;
-  background: var(--raised); color: var(--ink);
-}
-.item:hover { border-color: var(--accent); text-decoration: none; }
-.item .nm { font-weight: 600; display: block; }
-.item .ds { color: var(--ink-2); font-size: 13px; }
-
-.blocks { display: grid; gap: 2px; }
+/* ----------------------------------------------------------------- rubriques */
+.blocks { display: grid; gap: 0; }
 .block { padding: 12px 0; border-top: 1px solid var(--line); }
 .block:first-child { border-top: 0; }
 .block h3 { margin: 0 0 6px; }
-.block ul { margin: 0; padding-left: 18px; }
-.block .empty { color: var(--ink-2); font-style: italic; font-size: 14px; }
-.block .empty::before { content: "à écrire — "; font-style: normal; font-weight: 600; }
+.block ul { margin: 0; padding-left: 20px; }
+.block li { margin-bottom: 2px; }
+.block .empty { color: var(--ink-2); font-style: italic; font-size: 0.88rem; margin: 0; }
+.block .empty::before { content: "à écrire — "; font-style: normal; font-weight: 650; }
 
-/* ----------------------------------------------------------------- recherche */
-.search { position: relative; flex: 0 1 260px; }
-.search input {
-  width: 100%; padding: 7px 10px;
-  border: 1px solid var(--line-strong); border-radius: 6px;
-  background: var(--plane); color: var(--ink); font: inherit; font-size: 14px;
-}
-.search-results {
-  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30;
-  max-height: 60vh; overflow: auto;
-  background: var(--surface); border: 1px solid var(--line-strong);
-  border-radius: 6px; box-shadow: 0 10px 30px var(--border);
-}
-.search-results:empty { display: none; }
-.search-results a { display: block; padding: 8px 10px; color: var(--ink); border-top: 1px solid var(--line); }
-.search-results a:first-child { border-top: 0; }
-.search-results a:hover, .search-results a.on { background: var(--accent-wash); text-decoration: none; }
-.search-results .amb { color: var(--serious); font-size: 12px; }
-
-/* Désambiguïsation des homonymes : on pose la question, on ne choisit pas. */
-.disambig { border-left: 3px solid var(--serious); padding-left: 12px; }
-
-/* ----------------------------------------------------------------- schémas SVG */
+/* ----------------------------------------------------------------- schémas */
 .diagram {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 8px;
+  padding: 6px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
-.n-svg { display: block; width: 100%; height: auto; font-family: var(--sans); }
+.n-svg { display: block; width: 100%; height: auto; min-width: 460px; font-family: var(--sans); }
 .n-shape { fill: var(--raised); stroke: var(--line-strong); stroke-width: 1.5; }
 .n-dashed { stroke-dasharray: 5 4; }
 .n-focus .n-shape { stroke: var(--accent); stroke-width: 2; fill: var(--accent-wash); }
@@ -224,81 +349,125 @@ ul.plain li { padding: 4px 0; }
 .n-note { fill: var(--ink-2); font-size: 11px; font-style: italic; }
 .n-axis { stroke: var(--line-strong); stroke-width: 2; fill: none; }
 .n-tick { stroke: var(--line-strong); stroke-width: 1.5; }
-.legend { color: var(--ink-2); font-size: 13px; margin: 8px 2px 0; }
+.legend { color: var(--ink-2); font-size: 0.85rem; margin: 6px 2px 0; max-width: var(--prose); }
+.scroll-hint {
+  color: var(--ink-2); font-size: 0.78rem; margin: 4px 2px 0;
+  display: flex; align-items: center; gap: 5px;
+}
+.scroll-hint::before { content: "↔"; font-size: 1rem; }
+@media (min-width: 720px) { .scroll-hint { display: none; } }
 
-/* Les deux occurrences d'un motif, côte à côte : c'est l'écran du transfert. */
-.twin { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+/* Les deux occurrences d'un motif côte à côte : l'écran du transfert. */
+.twin { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .twin > figure { margin: 0; min-width: 0; }
-.twin figcaption { font-size: 13px; color: var(--ink-2); margin: 0 0 6px; font-weight: 600; }
-@media (max-width: 720px) { .twin { grid-template-columns: 1fr; } }
+.twin figcaption { font-size: 0.85rem; color: var(--ink-2); margin: 0 0 6px; font-weight: 600; }
+@media (min-width: 860px) { .twin { grid-template-columns: 1fr 1fr; } }
 
 /* ----------------------------------------------------------------- exercices */
-.exo { border: 1px solid var(--border); border-radius: var(--radius);
-       background: var(--surface); padding: 16px 18px; margin: 0 0 14px; }
-.exo .q { font-weight: 600; margin: 0 0 10px; }
-.exo .choices { display: grid; gap: 8px; }
+.exo {
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); padding: 14px 16px; margin: 0 0 12px;
+}
+.exo .q { font-weight: 600; margin: 0 0 10px; max-width: var(--prose); }
+.exo .choices { display: grid; gap: 8px; max-width: var(--prose); }
 .exo button.choice {
-  text-align: left; padding: 9px 12px; font: inherit; font-size: 15px;
+  text-align: left; padding: 11px 14px; font: inherit; font-size: 0.97rem;
+  min-height: var(--touch);
   background: var(--raised); color: var(--ink);
-  border: 1px solid var(--line-strong); border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer;
 }
 .exo button.choice:hover:not(:disabled) { border-color: var(--accent); }
 .exo button.choice:disabled { cursor: default; }
-/* Juste ou faux : la couleur vient avec un mot, jamais seule. */
-.exo button.choice.right { border-color: var(--good); color: var(--good); font-weight: 600; }
+/* Juste ou faux : couleur + mot + symbole, jamais la couleur seule. */
+.exo button.choice.right { border-color: var(--good); color: var(--good); font-weight: 650; }
+.exo button.choice.right::before { content: "✓ "; }
 .exo button.choice.wrong { border-color: var(--critical); color: var(--critical); }
-.exo .verdict { margin: 12px 0 0; font-size: 14px; }
-.exo .verdict b { font-weight: 650; }
-.exo .why { color: var(--ink-2); font-size: 14px; margin: 6px 0 0; }
-.exo input[type="text"] {
-  padding: 8px 10px; font: inherit; border: 1px solid var(--line-strong);
-  border-radius: 6px; background: var(--plane); color: var(--ink); min-width: 220px;
+.exo button.choice.wrong::before { content: "✕ "; }
+.exo .verdict { margin: 12px 0 0; font-size: 0.9rem; max-width: var(--prose); }
+.exo .why { color: var(--ink-2); font-size: 0.88rem; margin: 6px 0 0; max-width: var(--prose); }
+.exo .again { margin-top: 10px; }
+
+button.primary, button.ghost {
+  min-height: var(--touch); padding: 10px 16px; font: inherit; cursor: pointer;
+  border-radius: 8px; font-size: 0.95rem;
 }
-button.primary {
-  padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer;
-  background: var(--accent); color: #ffffff; border: 1px solid var(--accent);
-  border-radius: 6px;
+button.primary { font-weight: 650; background: var(--accent); color: #ffffff; border: 1px solid var(--accent); }
+button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line-strong); }
+button.ghost:hover { border-color: var(--accent); color: var(--accent); }
+select {
+  min-height: var(--touch); padding: 6px 10px; font: inherit; font-size: 0.95rem;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--plane); color: var(--ink);
 }
-button.ghost {
-  padding: 8px 14px; font: inherit; cursor: pointer;
-  background: transparent; color: var(--ink); border: 1px solid var(--line-strong);
-  border-radius: 6px;
-}
+label.field { display: inline-flex; flex-direction: column; gap: 3px; font-size: 0.8rem;
+              color: var(--ink-2); }
 
 /* ----------------------------------------------------------------- progression */
-.meter { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .meter > span { display: block; height: 100%; background: var(--m2); }
 .mastery { display: inline-flex; gap: 3px; vertical-align: -1px; }
-.mastery i { width: 9px; height: 9px; border-radius: 2px; background: var(--line); display: block; }
+.mastery i { width: 10px; height: 10px; border-radius: 2px; background: var(--line); display: block; }
 .mastery i.on1 { background: var(--m1); }
 .mastery i.on2 { background: var(--m2); }
 .mastery i.on3 { background: var(--m3); }
-table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
-table.data th, table.data td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
-table.data th { color: var(--ink-2); font-weight: 650; font-size: 13px; }
-table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* ----------------------------------------------------------------- divers */
+table.data { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.data th, table.data td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+table.data th { color: var(--ink-2); font-weight: 650; font-size: 0.83rem; }
+table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ----------------------------------------------------------------- messages */
 .notice {
-  border: 1px solid var(--border); border-left: 3px solid var(--accent);
-  background: var(--accent-wash); border-radius: 6px; padding: 10px 14px; margin: 0 0 16px;
-  font-size: 14px;
+  border: 1px solid var(--border); border-left: 4px solid var(--accent);
+  background: var(--accent-wash); border-radius: 8px; padding: 10px 14px;
+  margin: 0 0 var(--gap); font-size: 0.9rem; max-width: var(--prose);
 }
 .notice.gap { border-left-color: var(--serious); background: transparent; }
-.offline { color: var(--ink-2); font-size: 13px; }
-.crumbs { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
+.notice button { margin-left: 8px; }
+.offline { color: var(--ink-2); font-size: 0.83rem; }
+.crumbs { font-size: 0.83rem; color: var(--ink-2); margin: 0 0 10px; max-width: none; }
 .crumbs a { color: var(--ink-2); }
-footer.site { border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px;
-              padding: 16px; text-align: center; }
+footer.site {
+  border-top: 1px solid var(--line); color: var(--ink-2); font-size: 0.83rem;
+  padding: 16px 12px; text-align: center;
+}
+
+/* ----------------------------------------------------------------- cours */
+.seance h2 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.seance h2 .num {
+  font-size: 0.78rem; font-weight: 650; color: var(--accent);
+  background: var(--accent-wash); border: 1px solid var(--accent);
+  border-radius: 999px; padding: 2px 10px; white-space: nowrap;
+}
+.scene { border-left: 4px solid var(--line-strong); padding: 2px 0 2px 14px; margin: 14px 0 0; }
+.scene-title { margin: 0 0 4px; color: var(--ink); font-size: 1rem; font-weight: 650; }
+.scene-q { margin: 0 0 6px; font-style: italic; max-width: var(--prose); }
+details.exos { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.exos > summary {
+  cursor: pointer; font-size: 0.93rem; font-weight: 650; color: var(--accent);
+  list-style: none; min-height: var(--touch); display: flex; align-items: center; gap: 6px;
+}
+details.exos > summary::-webkit-details-marker { display: none; }
+details.exos > summary::before { content: "▸"; }
+details.exos[open] > summary::before { content: "▾"; }
+
+/* Au doigt, tout ce qui se touche atteint la cible minimale (loi de Fitts). */
+@media (pointer: coarse) {
+  .item, .search-results a, .menu nav a { min-height: 48px; }
+  .exo button.choice { min-height: 48px; }
+}
 
 @media print {
-  .topbar, .search, footer.site, button { display: none !important; }
+  .topbar, .search, footer.site, button, details.exos, .skip { display: none !important; }
   body { background: #fff; color: #000; }
   .card, .diagram, .exo { border-color: #999; break-inside: avoid; }
   a { color: #000; text-decoration: none; }
+  h1, h2, h3, p, ul { max-width: none; }
   .n-shape { fill: #fff; stroke: #000; }
   .n-label, .n-caption { fill: #000; }
   .n-sub, .n-note, .n-edge-label { fill: #333; }
   .n-edge, .n-axis, .n-tick { stroke: #000; }
   .n-arrowhead { fill: #000; }
+  .n-svg { min-width: 0; }
 }

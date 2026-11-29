@@ -46,3 +46,25 @@
 | D37 | Le transfert n'est pas calibré : on livre l'instrument de mesure, pas un chiffre | Sans apprenants, tout coefficient serait inventé. L'instrument répond « pas assez de données » en dessous de son seuil |
 | D38 | Une analogie qui ne tient que par l'intuition n'entre pas dans la base | Deux analogies évidentes ont été refusées par le compilateur et laissées en commentaire, avec ce qu'il faudrait écrire pour les rendre vraies |
 | D39 | Les lignes d'un PDF sont recollées en paragraphes avant toute analyse | Un PDF ne met pas de ligne vide entre les paragraphes : sans recollage, le titre du chapitre reste collé à la première définition |
+
+## Décisions d'interface, d'après le cours d'IHM (AFNOR Z67-110, CNAM)
+
+Les sept critères du cours — compatibilité, guidage, homogénéité, souplesse,
+contrôle explicite, gestion des erreurs, concision — ont servi de grille
+d'audit, pas d'inspiration vague.
+
+| # | Décision | Raison |
+|---|---|---|
+| D40 | Aucune majuscule forcée dans l'interface | Un texte en majuscules se lit 13 % moins vite (Tullis, 1988, cité par le cours). Un test l'interdit dans la feuille de style |
+| D41 | La prose est bornée à 62ch, les grilles et schémas restent larges | « La lecture est améliorée si la ligne fait 50 à 55 caractères. » Les lignes faisaient 105 caractères |
+| D42 | Toute cible tactile fait au moins 44 px, 48 px au doigt | Loi de Fitts : le temps d'atteinte croît avec la distance et décroît avec la taille |
+| D43 | Le menu compte au plus sept entrées, libellés courts | 7±2 (Miller, 1956). « Minimiser la profondeur, étendre en largeur » |
+| D44 | La page courante est marquée dans le menu | Guidage : « aider l'utilisateur à se repérer ». Rien ne l'indiquait |
+| D45 | Le menu est un `<details>` qui ne contient que son bouton ; la navigation est son frère | Un `<details>` fermé cache ses enfants quoi qu'en dise `display`, ce qui faisait disparaître le menu sur grand écran. L'ouverture reste purement CSS, donc sans JavaScript et au clavier |
+| D46 | Un résultat de recherche vide dit quoi faire, et le nombre de résultats est annoncé | Gestion des erreurs : un écran muet laisse croire à une panne |
+| D47 | Une question d'exercice peut être reprise, sans regonfler le score | Contrôle explicite : « éviter les perturbations associées à la difficulté de corriger ». Une reprise est enregistrée comme une nouvelle tentative, le journal n'est pas réécrit |
+| D48 | Trois tailles de texte réglables | Souplesse : « l'outil doit s'adapter à l'homme et non l'inverse » |
+| D49 | Un schéma trop large annonce qu'il défile | Guidage : rien ne se cache hors de l'écran sans prévenir |
+| D50 | Juste ou faux porte un symbole en plus de la couleur | « Ce ne doit pas être le seul élément discriminant » |
+| D51 | Les pluriels sont écrits, jamais « 1 notion(s) » | Qualité des messages : « brefs, concis, grammaticalement consistants » |
+| D52 | Les captures de vérification passent par le protocole DevTools, pas par `--window-size` | `chrome --headless --window-size=390,844` ne rend pas la page à 390 px : Chrome borne la fenêtre à 500 px et recadre l'image. On croit voir un téléphone, on voit un écran de 500 px coupé — et on corrige des défauts qui n'existent pas |

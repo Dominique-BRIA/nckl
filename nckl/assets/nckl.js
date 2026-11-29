@@ -16,15 +16,66 @@
   }
   try { applyTheme(localStorage.getItem(KEY_THEME)); } catch (e) { /* mode privé */ }
 
+  /* Souplesse : trois tailles de texte. « L'outil doit s'adapter à l'homme et
+     non l'inverse. » */
+  var KEY_SIZE = "nckl.size";
+  var SIZES = ["", "grand", "tres-grand"];
+  var SIZE_LABELS = { "": "Texte normal", "grand": "Texte grand",
+                      "tres-grand": "Texte très grand" };
+
+  function applySize(v) {
+    if (v) document.documentElement.setAttribute("data-size", v);
+    else document.documentElement.removeAttribute("data-size");
+    var b = document.getElementById("size-btn");
+    if (b) b.title = SIZE_LABELS[v || ""];
+  }
+  try { applySize(localStorage.getItem(KEY_SIZE)); } catch (e) { /* mode privé */ }
+
+  function cycleSize() {
+    var cur = document.documentElement.getAttribute("data-size") || "";
+    var next = SIZES[(SIZES.indexOf(cur) + 1) % SIZES.length];
+    applySize(next);
+    try { next ? localStorage.setItem(KEY_SIZE, next) : localStorage.removeItem(KEY_SIZE); }
+    catch (e) { /* ignore */ }
+  }
+  window.ncklCycleSize = cycleSize;
+
   function cycleTheme() {
     var cur = document.documentElement.getAttribute("data-theme");
     var next = cur === "dark" ? "light" : cur === "light" ? "" : "dark";
     applyTheme(next);
     try { next ? localStorage.setItem(KEY_THEME, next) : localStorage.removeItem(KEY_THEME); }
     catch (e) { /* ignore */ }
+    // Concision : le menu ne reste pas ouvert par-dessus le contenu.
+    var menu = document.querySelector("details.menu");
+    if (menu) {
+      document.querySelectorAll(".mainnav a").forEach(function (a) {
+        a.addEventListener("click", function () { menu.open = false; });
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && menu.open) {
+          menu.open = false;
+          var sm = menu.querySelector("summary");
+          if (sm) sm.focus();
+        }
+      });
+    }
+    var sb = document.getElementById("size-btn");
+    if (sb) sb.addEventListener("click", cycleSize);
+    libelleTheme();
+  }
+
+  /* Concision : un mot sur le bouton, la phrase entière dans l'infobulle.
+     Sur un téléphone, « Thème du système » mangeait un tiers de la barre. */
+  function libelleTheme() {
     var b = document.getElementById("theme-btn");
-    if (b) b.textContent = next === "dark" ? "Thème sombre"
-      : next === "light" ? "Thème clair" : "Thème du système";
+    if (!b) return;
+    var cur = document.documentElement.getAttribute("data-theme") || "";
+    var court = { dark: "Sombre", light: "Clair" }[cur] || "Auto";
+    var long = { dark: "Thème sombre", light: "Thème clair" }[cur] || "Thème du système";
+    b.textContent = court;
+    b.title = long + " — cliquer pour changer";
+    b.setAttribute("aria-label", long);
   }
   window.ncklCycleTheme = cycleTheme;
 
@@ -74,9 +125,26 @@
     if (!input || !list) return;
     var idx = -1;
 
-    function render(items) {
+    function render(items, q) {
       list.innerHTML = "";
       idx = -1;
+      // Gestion des erreurs : un résultat vide dit quoi faire, il ne reste pas
+      // muet. Guidage : on annonce combien de notions répondent.
+      if (q && !items.length) {
+        var none = document.createElement("div");
+        none.className = "none";
+        none.textContent = "Aucune notion ne porte ce nom. Essayez un mot plus court, "
+          + "ou un autre de ses noms : beaucoup de notions en ont plusieurs.";
+        list.appendChild(none);
+        return;
+      }
+      if (items.length) {
+        var c = document.createElement("div");
+        c.className = "count";
+        c.textContent = items.length > 1
+          ? items.length + " notions trouvées" : "1 notion trouvée";
+        list.appendChild(c);
+      }
       items.forEach(function (e) {
         var a = document.createElement("a");
         a.href = D.base + "n/" + e.n.id + ".html";
@@ -102,7 +170,9 @@
       });
     }
 
-    input.addEventListener("input", function () { render(search(input.value)); });
+    input.addEventListener("input", function () {
+      render(search(input.value), input.value.trim());
+    });
     input.addEventListener("keydown", function (ev) {
       var items = list.querySelectorAll("a");
       if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -115,11 +185,11 @@
       } else if (ev.key === "Enter") {
         if (idx >= 0 && items[idx]) { ev.preventDefault(); items[idx].click(); }
       } else if (ev.key === "Escape") {
-        input.value = ""; render([]); input.blur();
+        input.value = ""; render([], ""); input.blur();
       }
     });
     document.addEventListener("click", function (ev) {
-      if (!root.contains(ev.target)) render([]);
+      if (!root.contains(ev.target)) render([], "");
     });
   }
 
@@ -169,9 +239,7 @@
     var b = document.getElementById("theme-btn");
     if (b) {
       b.addEventListener("click", cycleTheme);
-      var cur = document.documentElement.getAttribute("data-theme");
-      b.textContent = cur === "dark" ? "Thème sombre" : cur === "light" ? "Thème clair"
-        : "Thème du système";
+      libelleTheme();
     }
     // Raccourci : « / » place le curseur dans la recherche.
     document.addEventListener("keydown", function (ev) {

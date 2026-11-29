@@ -44,6 +44,14 @@ SHAPE_LEGEND = [
 ]
 
 
+SCROLL_HINT = ('<p class="scroll-hint">Faites glisser le schéma pour le voir en entier.</p>')
+
+
+def pl(n: int, mot: str, pluriel: str | None = None) -> str:
+    """« 1 notion », « 3 notions ». Un message bien écrit ne dit pas « 1 notion(s) »."""
+    return f"{n} {mot}" if abs(n) < 2 else f"{n} {pluriel or (mot + chr(115))}"
+
+
 def e(x) -> str:
     return html.escape("" if x is None else str(x), quote=True)
 
@@ -68,16 +76,31 @@ class Site:
                 self.exo_by_notion[n] += 1
 
     # ------------------------------------------------------------ ossature
+    # Sept entrées au plus : au-delà, un menu cesse d'être lu (Miller, 7±2).
+    # Les libellés sont courts et au vocabulaire de l'apprenant, pas au nôtre.
+    NAV = [
+        ("index.html", "Accueil"),
+        ("cours.html", "Cours"),
+        ("comment-lire.html", "Lire un schéma"),
+        ("motifs.html", "Motifs"),
+        ("parcours.html", "Parcours"),
+        ("exercices.html", "Exercices"),
+        ("progression.html", "Progression"),
+    ]
+
     def page(self, depth: int, title: str, body: str, scripts: list | None = None,
-             crumbs: str = "") -> str:
+             crumbs: str = "", active: str = "") -> str:
+        """Le gabarit de toutes les pages.
+
+        Guidage : la page courante est marquée, et pas seulement par la couleur.
+        Le menu est un <details> — il se déplie sur petit écran, redevient une
+        barre sur grand écran, et fonctionne sans JavaScript ni souris.
+        """
         b = "../" * depth
-        nav = [
-            ("", "Accueil"), ("comment-lire.html", "Comment lire un schéma"),
-            ("motifs.html", "Motifs et analogies"), ("parcours.html", "Parcours"),
-            ("exercices.html", "Exercices"), ("progression.html", "Progression"),
-        ]
-        links = "".join(
-            f'<a href="{b}{href or "index.html"}">{e(label)}</a>' for href, label in nav)
+        links = []
+        for href, label in self.NAV:
+            cur = ' aria-current="page"' if href == active else ""
+            links.append(f'<a href="{b}{href}"{cur}>{e(label)}</a>')
         extra = "".join(f'<script src="{b}{s}"></script>' for s in (scripts or []))
         return f"""<!doctype html>
 <html lang="fr">
@@ -88,17 +111,33 @@ class Site:
 <link rel="stylesheet" href="{b}nckl.css">
 <link rel="manifest" href="{b}manifest.webmanifest">
 <meta name="color-scheme" content="light dark">
+<meta name="description" content="Bibliothèque normalisée de notions : {e(title)}">
 <script src="{b}data.js"></script>
 </head>
 <body>
+<a class="skip" href="#contenu">Aller au contenu</a>
 <header class="topbar">
-  <span class="brand">NCKL</span>
-  <nav>{links}</nav>
-  <div class="search"><input type="search" placeholder="Chercher une notion…"
-       aria-label="Chercher une notion"><div class="search-results"></div></div>
-  <button id="theme-btn" class="ghost" type="button">Thème</button>
+  <div class="topbar-row">
+    <a class="brand" href="{b}index.html">NCKL</a>
+    <details class="menu">
+      <summary aria-label="Ouvrir le menu">Menu</summary>
+    </details>
+    <div class="tools">
+      <button id="size-btn" class="icon" type="button"
+              title="Changer la taille du texte">Aa</button>
+      <button id="theme-btn" class="icon" type="button"
+              title="Changer de thème">Thème</button>
+    </div>
+    <nav class="mainnav" aria-label="Navigation principale">{"".join(links)}</nav>
+    <div class="search">
+      <label class="sr-only" for="q">Chercher une notion</label>
+      <input id="q" type="search" placeholder="Chercher une notion…"
+             autocomplete="off">
+      <div class="search-results" role="listbox" aria-label="Résultats"></div>
+    </div>
+  </div>
 </header>
-<main class="wrap">
+<main class="wrap" id="contenu">
 {crumbs}
 {body}
 </main>
@@ -163,7 +202,7 @@ class Site:
         parts.append("</div>")
 
         parts.append('<h2>Schéma</h2>')
-        parts.append(f'<div class="diagram">{svg}</div>')
+        parts.append(f'<div class="diagram">{svg}</div>{SCROLL_HINT}')
         if legend:
             parts.append(f'<p class="legend">{e(legend)} '
                          f'<a href="../comment-lire.html">Comment lire un schéma</a></p>')
@@ -197,7 +236,7 @@ class Site:
         for mc in self.m.machines:
             if mc.entity == eid:
                 parts.append(f'<h2>Automate</h2><div class="diagram">'
-                             f"{render_machine(self.m, mc, self.nb)}</div>")
+                             f"{render_machine(self.m, mc, self.nb)}</div>" + SCROLL_HINT)
                 parts.append('<p class="legend">L\'état de départ et les états finaux sont '
                              'marqués ; une transition en pointillés revient en arrière.</p>')
 
@@ -210,6 +249,7 @@ class Site:
                 p = self.m.patterns[o.pattern]
                 parts.append(f'<div class="diagram">'
                              f"{render_pattern(self.m, o.pattern, o.bindings, self.nb)}</div>"
+                             + SCROLL_HINT +
                              f'<p class="legend">Motif « {e(p.label)} » — '
                              f'<a href="../m/{e(o.pattern)}.html">voir le même motif ailleurs</a></p>')
 
@@ -233,7 +273,7 @@ class Site:
                                         if fam.domain in self.m.domains else fam.domain)}</a></p>
 <div class="card">
   <h1>{e(fam.label)}</h1>
-  <p class="sub">{e(NATURE_FR.get(fam.nature, fam.nature))} · {len(ids)} notion(s)</p>
+  <p class="sub">{e(NATURE_FR.get(fam.nature, fam.nature))} · {pl(len(ids), "notion")}</p>
   {f'<p class="lede">{e(fam.question)}</p>' if fam.question else ''}
   <p class="small muted">Toutes les notions de cette famille se lisent avec le même schéma et
   les mêmes rubriques, dans le même ordre.
@@ -252,12 +292,12 @@ class Site:
         cards = "".join(
             f'<li><a class="item" href="../f/{e(f.id)}.html"><span class="nm">{e(f.label)}</span>'
             f'<span class="ds">{e(NATURE_FR.get(f.nature, f.nature))} · '
-            f'{len(self.by_family[f.id])} notion(s)</span></a></li>' for f in fams)
+            f'{pl(len(self.by_family[f.id]), "notion")}</span></a></li>' for f in fams)
         body = f"""
 <p class="crumbs"><a href="../index.html">Accueil</a></p>
 <div class="card">
   <h1>{e(dom.label)}</h1>
-  <p class="sub">{len(fams)} famille(s), {len(self.by_domain[did])} notion(s)</p>
+  <p class="sub">{pl(len(fams), "famille")}, {pl(len(self.by_domain[did]), "notion")}</p>
 </div>
 <ul class="grid">{cards}</ul>
 """
@@ -298,13 +338,14 @@ class Site:
         occs = [o for o in getattr(self.m, "occurs_valid", []) if o.pattern == pid]
         parts = [f'<p class="crumbs"><a href="../motifs.html">Motifs et analogies</a></p>',
                  '<div class="card">', f"<h1>{e(p.label)}</h1>",
-                 f'<p class="sub">{len(p.vars)} variable(s), {len(p.edges)} arête(s), '
-                 f"{len(occs)} occurrence(s)</p>",
+                 f'<p class="sub">{pl(len(p.vars), "variable")}, {pl(len(p.edges), "arête")}, '
+                 f"{pl(len(occs), 'occurrence')}</p>",
                  '<p class="lede">Un motif est un petit graphe typé. Deux notions sont analogues '
                  'quand elles occupent la même place dans deux occurrences du même motif — '
                  "c'est une définition vérifiable par machine, pas une impression.</p>",
                  "</div>",
-                 f'<div class="diagram">{render_pattern(self.m, pid, None, self.nb)}</div>',
+                 f'<div class="diagram">{render_pattern(self.m, pid, None, self.nb)}</div>'
+                 + SCROLL_HINT,
                  '<p class="legend">Le motif seul : des emplacements typés, sans contenu.</p>']
         if len(occs) >= 2:
             parts.append("<h2>Le même mécanisme, deux fois</h2>")
@@ -340,7 +381,7 @@ class Site:
                 parts.append(f'<li class="item">{self.link(a.left, 1)} ↔ {self.link(a.right, 1)}'
                              + (f'<span class="ds">{e(a.why)}</span>' if a.why else "") + "</li>")
             parts.append("</ul>")
-        return self.page(1, p.label, "\n".join(parts))
+        return self.page(1, p.label, "\n".join(parts), active="motifs.html")
 
     def patterns_index(self) -> str:
         rows = []
@@ -349,7 +390,7 @@ class Site:
             doms = sorted({self.m.entities[x].domain for o in occs for x in o.bindings.values()})
             rows.append(
                 f'<li><a class="item" href="m/{e(pid)}.html"><span class="nm">{e(p.label)}</span>'
-                f'<span class="ds">{len(occs)} occurrence(s)'
+                f'<span class="ds">{pl(len(occs), "occurrence")}'
                 + (f" · {e(', '.join(doms))}" if doms else "")
                 + "</span></a></li>")
         ana = [a for a in self.m.aligns if a.kind == "analogous"]
@@ -362,14 +403,14 @@ class Site:
   <h1>Motifs et analogies</h1>
   <p class="lede">C'est ici que le projet tient sa promesse : un même mécanisme, reconnu
   d'un domaine à l'autre parce qu'il se dessine exactement pareil.</p>
-  <p class="sub">{len(self.m.patterns)} motif(s), {len(ana)} analogie(s) déclarée(s)</p>
+  <p class="sub">{pl(len(self.m.patterns), "motif")}, {pl(len(ana), "analogie déclarée", "analogies déclarées")}</p>
 </div>
 <ul class="grid">{"".join(rows)}</ul>
 <h2>Analogies</h2>
 <table class="data"><thead><tr><th>Notion</th><th>Son analogue</th><th>Par le motif</th>
 <th>Pourquoi</th></tr></thead><tbody>{lines or '<tr><td colspan="4">aucune</td></tr>'}</tbody></table>
 """
-        return self.page(0, "Motifs et analogies", body)
+        return self.page(0, "Motifs et analogies", body, active="motifs.html")
 
     # ------------------------------------------------------------ automates
     def machine_page(self, mc) -> str:
@@ -382,10 +423,10 @@ class Site:
 <div class="card">
   <h1>{e(self.nb.name(mc.entity))} — automate</h1>
   <p class="sub">état de départ {e(mc.initial or "?")} ·
-     {len(mc.transitions)} transition(s) ·
-     état(s) final(aux) {e(", ".join(mc.finals) or "aucun")}</p>
+     {pl(len(mc.transitions), "transition")} ·
+     {"états finaux" if len(mc.finals) > 1 else "état final"} {e(", ".join(mc.finals) or "aucun")}</p>
 </div>
-<div class="diagram">{render_machine(self.m, mc, self.nb)}</div>
+<div class="diagram">{render_machine(self.m, mc, self.nb)}</div>{SCROLL_HINT}
 <h2>Table des transitions</h2>
 <table class="data"><thead><tr><th>Depuis</th><th>Événement</th><th>Garde</th><th>Action</th>
 <th>Vers</th></tr></thead><tbody>{rows}</tbody></table>
@@ -396,7 +437,7 @@ class Site:
         items = "".join(
             f'<li><a class="item" href="a/{e(mc.id)}.html">'
             f'<span class="nm">{e(self.nb.name(mc.entity))}</span>'
-            f'<span class="ds">{len(mc.transitions)} transition(s)</span></a></li>'
+            f'<span class="ds">{pl(len(mc.transitions), "transition")}</span></a></li>'
             for mc in self.m.machines)
         body = f"""
 <div class="card"><h1>Automates</h1>
@@ -405,6 +446,159 @@ La dynamique continue reste hors périmètre, et c'est assumé.</p></div>
 <ul class="grid">{items or '<li class="muted">aucun automate</li>'}</ul>
 """
         return self.page(0, "Automates", body)
+
+    # ------------------------------------------------------------ cours
+    def course_page(self, c) -> str:
+        """Le plan du cours, séance par séance : c'est l'écran qui enseigne."""
+        taught = set()
+        parts = [f'<p class="crumbs"><a href="../cours.html">Cours</a></p>',
+                 '<div class="card">', f"<h1>{e(c.title)}</h1>"]
+        meta = []
+        if c.audience:
+            meta.append(e(c.audience))
+        if c.level:
+            meta.append("niveau " + e(LEVELS_FR.get(c.level, c.level)))
+        meta.append(pl(len(c.sessions), "séance"))
+        if c.minutes:
+            meta.append(f"{c.minutes // 60} h {c.minutes % 60:02d}")
+        meta.append(pl(len(set(c.taught)), "notion enseignée", "notions enseignées"))
+        parts.append('<p class="sub">' + " · ".join(meta) + "</p>")
+        if c.summary:
+            parts.append(f'<p class="lede">{e(c.summary)}</p>')
+        if c.objectives:
+            parts.append("<h3>À la fin, vous saurez</h3><ul>")
+            parts += [f"<li>{e(o)}</li>" for o in c.objectives]
+            parts.append("</ul>")
+        if c.assumed:
+            parts.append('<h3>Supposé déjà connu</h3><p class="small">'
+                         + ", ".join(self.link(a, 1) for a in c.assumed)
+                         + '</p><p class="small muted">Ce cours ne réexplique pas ces notions, '
+                           "mais il les mobilise. Le compilateur a vérifié qu'aucune autre "
+                           "notion enseignée ne manque d'un prérequis.</p>")
+        parts.append('<div class="meter" title="progression"><span data-course-meter="'
+                     + e(c.id) + '"></span></div>')
+        parts.append('<p class="small muted" data-course-state="' + e(c.id) + '"></p>')
+        parts.append("</div>")
+
+        for s in c.sessions:
+            parts.append(f'<section class="card seance">')
+            head = [f"{s.minutes} min"] if s.minutes else []
+            if s.locator:
+                head.append(e(s.locator))
+            parts.append(f'<h2><span class="num">Séance {s.index}</span> {e(s.title)}</h2>')
+            if head:
+                parts.append('<p class="sub">' + " · ".join(head) + "</p>")
+            if s.summary:
+                parts.append(f"<p>{e(s.summary)}</p>")
+            if s.objectives:
+                parts.append("<h3>Objectifs de la séance</h3><ul>")
+                parts += [f"<li>{e(o)}</li>" for o in s.objectives]
+                parts.append("</ul>")
+            if s.teaches:
+                parts.append("<h3>Notions enseignées</h3><ul class=\"grid\">")
+                for n in s.teaches:
+                    en = self.m.entities[n]
+                    parts.append(
+                        f'<li><a class="item" href="../n/{e(n)}.html">'
+                        f'<span class="nm">{e(self.nb.name(n))}</span>'
+                        f'<span class="ds">{e(NATURE_FR.get(en.nature, en.nature or ""))}</span>'
+                        f'<span class="ds" data-mastery="{e(n)}"></span></a></li>')
+                parts.append("</ul>")
+                taught |= set(s.teaches)
+            if s.revisits:
+                parts.append('<h3>Reprises</h3><p class="small">'
+                             + ", ".join(self.link(n, 1) for n in s.revisits) + "</p>")
+            for sc in s.scenes:
+                parts.append('<section class="scene">')
+                parts.append(f'<h3 class="scene-title">Scène {sc.index} — {e(sc.title)}</h3>')
+                if sc.question:
+                    parts.append(f'<p class="scene-q">{e(sc.question)}</p>')
+                if sc.summary:
+                    parts.append(f'<p class="small">{e(sc.summary)}</p>')
+                parts.append('<p class="small">Notions mobilisées : '
+                             + ", ".join(self.link(n, 1) for n in sc.mobilises) + "</p>")
+                if sc.locator:
+                    parts.append(f'<p class="small muted">{e(sc.locator)}</p>')
+                parts.append("</section>")
+            ids = ",".join(sorted(set(s.all_notions)))
+            if ids:
+                parts.append(f'<details class="exos"><summary>S\'exercer sur cette séance'
+                             f'</summary><div data-quiz-notions="{e(ids)}"></div></details>')
+            parts.append("</section>")
+        return self.page(1, c.title, "\n".join(parts),
+                         scripts=["exercices.js", "quiz.js", "cours-ui.js"],
+                         active="cours.html")
+
+    def courses_index(self) -> str:
+        if not self.m.courses:
+            body = ('<div class="card"><h1>Cours</h1><p class="notice gap">Aucun cours '
+                    "déclaré. Un cours s'écrit en NCKL, comme les notions : voir "
+                    "<code>corpus/cours/</code>.</p></div>")
+            return self.page(0, "Cours", body, active="cours.html")
+        items = []
+        for c in self.m.courses.values():
+            items.append(
+                f'<li><a class="item" href="c/{e(c.id)}.html">'
+                f'<span class="nm">{e(c.title)}</span>'
+                f'<span class="ds">{e(c.audience or "")} · {pl(len(c.sessions), "séance")} · '
+                f'{pl(len(set(c.taught)), "notion")}</span></a></li>')
+        body = f"""
+<div class="card">
+  <h1>Cours</h1>
+  <p class="lede">Un cours ne redéfinit rien : il mobilise des notions déjà écrites, dans
+  son propre ordre d'exposition. Le compilateur vérifie qu'aucune notion enseignée ne
+  demande quelque chose qui n'a été ni vu avant, ni déclaré acquis.</p>
+</div>
+<ul class="grid">{"".join(items)}</ul>
+"""
+        return self.page(0, "Cours", body, active="cours.html")
+
+    def courses_ui_js(self) -> str:
+        return """/* Écran de cours : progression par séance, et exercices à la demande. */
+(function () {
+  "use strict";
+  var P = window.NCKLProgress, D = window.NCKL_DATA || {};
+
+  function notionsOf(el) {
+    return (el.getAttribute("data-quiz-notions") || "").split(",").filter(Boolean);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    // Progression du cours : part des notions enseignées qui sont acquises.
+    document.querySelectorAll("[data-course-meter]").forEach(function (el) {
+      var ids = [];
+      document.querySelectorAll("[data-mastery]").forEach(function (m) {
+        var id = m.getAttribute("data-mastery");
+        if (id && ids.indexOf(id) < 0) ids.push(id);
+      });
+      var done = ids.filter(function (id) { return P.effective(id).level >= 2; }).length;
+      var pct = ids.length ? Math.round((100 * done) / ids.length) : 0;
+      el.style.width = pct + "%";
+      var state = document.querySelector("[data-course-state]");
+      if (state) {
+        state.textContent = done + (done > 1 ? " notions acquises" : " notion acquise")
+          + " sur " + ids.length + (ids.length > 1 ? " enseignées" : " enseignée")
+          + " (" + pct + " %).";
+      }
+    });
+
+    // Les exercices d'une séance ne se chargent qu'à l'ouverture du volet :
+    // on ne fait pas travailler le navigateur pour un volet qui reste fermé.
+    document.querySelectorAll("details.exos").forEach(function (d) {
+      d.addEventListener("toggle", function () {
+        if (!d.open) return;
+        var host = d.querySelector("[data-quiz-notions]");
+        if (!host || host.dataset.loaded) return;
+        host.dataset.loaded = "1";
+        var ids = notionsOf(host);
+        window.NCKLQuiz.start(host, 8, function (q) {
+          return q.notions.some(function (n) { return ids.indexOf(n) >= 0; });
+        });
+      });
+    });
+  });
+})();
+"""
 
     # ------------------------------------------------------------ parcours
     def path_page(self) -> str:
@@ -421,7 +615,7 @@ La dynamique continue reste hors périmètre, et c'est assumé.</p></div>
                 f'<span class="ds" data-mastery="{e(s["id"])}"></span></a></li>'
                 for i, s in enumerate(steps, 1))
             blocks.append(f'<h2>Vers « {e(self.nb.name(t))} »</h2>'
-                          f'<p class="sub">{len(steps)} étape(s), dans l\'ordre des prérequis</p>'
+                          f'<p class="sub">{pl(len(steps), "étape")}, dans l\'ordre des prérequis</p>'
                           f'<ul class="grid">{lis}</ul>')
         body = f"""
 <div class="card"><h1>Parcours d'apprentissage</h1>
@@ -429,7 +623,7 @@ La dynamique continue reste hors périmètre, et c'est assumé.</p></div>
 il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</p></div>
 {"".join(blocks) or '<p class="notice gap">Aucun prérequis déclaré dans le corpus.</p>'}
 """
-        return self.page(0, "Parcours", body)
+        return self.page(0, "Parcours", body, active="parcours.html")
 
     # ------------------------------------------------------------ exercices
     def exercises_page(self) -> str:
@@ -442,7 +636,7 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
   <p class="lede">{st["total"]} questions, aucune rédigée à la main : chacune vient
   d'une structure déclarée dans le corpus — une relation, une transition, une occurrence
   de motif, un homonyme, un prérequis.</p>
-  <p class="sub">{st["notions_couvertes"]} notion(s) couverte(s)</p>
+  <p class="sub">{pl(st["notions_couvertes"], "notion couverte", "notions couvertes")}</p>
   <div class="row">
     <label>Type
       <select id="quiz-kind"><option value="">tous</option>{kinds}</select></label>
@@ -456,7 +650,8 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
 </div>
 <div id="quiz"></div>
 """
-        return self.page(0, "Exercices", body, scripts=["exercices.js", "quiz.js"])
+        return self.page(0, "Exercices", body, scripts=["exercices.js", "quiz.js"],
+                         active="exercices.html")
 
     # ------------------------------------------------------------ progression
     def progress_page(self) -> str:
@@ -493,7 +688,7 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
 </div>
 <script src="progression-ui.js"></script>
 """
-        return self.page(0, "Progression", body)
+        return self.page(0, "Progression", body, active="progression.html")
 
     # ------------------------------------------------------------ comment lire
     def howto_page(self) -> str:
@@ -523,16 +718,20 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
 </div>
 {"".join(cards)}
 """
-        return self.page(0, "Comment lire un schéma", body)
+        return self.page(0, "Comment lire un schéma", body, active="comment-lire.html")
 
     # ------------------------------------------------------------ accueil
     def index_page(self) -> str:
         st = exo_stats(self.exercises)
         doms = "".join(
             f'<li><a class="item" href="d/{e(d)}.html"><span class="nm">{e(dd.label)}</span>'
-            f'<span class="ds">{len(self.by_domain[d])} notion(s)</span></a></li>'
+            f'<span class="ds">{pl(len(self.by_domain[d]), "notion")}</span></a></li>'
             for d, dd in sorted(self.m.domains.items(), key=lambda kv: kv[1].label))
         gaps = [i for i, x in self.m.entities.items() if x.status == "stub"]
+        n_seances = sum(len(c.sessions) for c in self.m.courses.values())
+        cours_desc = (f"{pl(len(self.m.courses), 'cours', 'cours')}, "
+                      f"{pl(n_seances, 'séance')}, le plan et les exercices"
+                      if self.m.courses else "aucun cours déclaré")
         novalid = [i for i, x in self.m.entities.items() if x.status == "validated"]
         body = f"""
 <div class="card">
@@ -545,10 +744,13 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
     <span class="tag">{len(self.m.domains)} domaines</span>
     <span class="tag">{len(self.m.patterns)} motifs</span>
     <span class="tag">{st["total"]} exercices</span>
-    <span class="tag">{len(novalid)} validée(s)</span>
+    <span class="tag">{len(self.m.courses)} cours</span>
+    <span class="tag">{pl(len(novalid), "validée", "validées")}</span>
   </p>
 </div>
 <div class="spread">
+  <a class="item" href="cours.html"><span class="nm">Suivre un cours</span>
+  <span class="ds">{cours_desc}</span></a>
   <a class="item" href="comment-lire.html"><span class="nm">Commencer par les neuf formes</span>
   <span class="ds">Lire n'importe quelle notion après dix minutes</span></a>
   <a class="item" href="motifs.html"><span class="nm">Voir une analogie</span>
@@ -559,11 +761,11 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
 <h2>Domaines</h2>
 <ul class="grid">{doms}</ul>
 <h2>Automates</h2>
-<p class="sub"><a href="automates.html">{len(self.m.machines)} automate(s)</a></p>
-{f'<p class="notice gap">{len(gaps)} notion(s) sont encore des ébauches : '
+<p class="sub"><a href="automates.html">{pl(len(self.m.machines), 'automate')}</a></p>
+{f'<p class="notice gap">{pl(len(gaps), "notion est encore une ébauche", "notions sont encore des ébauches")} : '
  f'elles apparaissent dans les schémas mais n\'ont ni définition ni source.</p>' if gaps else ''}
 """
-        return self.page(0, "Accueil", body)
+        return self.page(0, "Accueil", body, active="index.html")
 
     # ------------------------------------------------------------ données
     def data_js(self) -> str:
@@ -631,7 +833,9 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
     var done = s.counts[2] + s.counts[3];
     m.innerHTML = "<span style='width:" + (s.notions ? (100 * done / s.notions) : 0) + "%'></span>";
     host.appendChild(m);
-    host.appendChild(el("p", "small muted", done + " notion(s) acquises ou solides sur " + s.notions + "."));
+    host.appendChild(el("p", "small muted",
+      done + (done > 1 ? " notions acquises" : " notion acquise")
+      + " ou solides sur " + s.notions + "."));
 
     var tr = document.getElementById("transfer");
     tr.innerHTML = "";
@@ -694,7 +898,7 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
         io.focus(); return;
       }
       try { var n = P.importJson(io.value); render();
-        alert(n + " événement(s) ajouté(s)."); }
+        alert(n + (n > 1 ? " événements ajoutés." : " événement ajouté.")); }
       catch (e) { alert("Export illisible."); }
     });
     document.getElementById("raz").addEventListener("click", function () {
@@ -740,6 +944,10 @@ il n'est pas écrit à la main, il est calculé depuis le graphe pédagogique.</
         self.write("manifest.webmanifest", self.manifest())
 
         self.write("index.html", self.index_page())
+        self.write("cours.html", self.courses_index())
+        self.write("cours-ui.js", self.courses_ui_js())
+        for cid, c in self.m.courses.items():
+            self.write(f"c/{cid}.html", self.course_page(c))
         self.write("comment-lire.html", self.howto_page())
         self.write("motifs.html", self.patterns_index())
         self.write("automates.html", self.machines_index())

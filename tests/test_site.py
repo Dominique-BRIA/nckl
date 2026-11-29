@@ -229,3 +229,138 @@ def test_les_paires_inter_domaines_viennent_d_abord(res, site):
     assert croisees, "il doit exister au moins une paire entre deux domaines"
     assert croisees[0] == 0, f"les paires croisées doivent ouvrir la page : {paires}"
     assert max(croisees) < len([p for p in paires if p[0] != p[1]])
+
+
+# ------------------------------------------------------------------ ergonomie
+# Les règles ci-dessous viennent du cours d'IHM (AFNOR Z67-110, J.-M. Pujos /
+# CNAM). Elles sont vérifiables mécaniquement ; celles qui ne le sont pas —
+# compatibilité avec les habitudes, qualité du vocabulaire — ne peuvent être
+# jugées qu'en regardant, et des captures servent à cela.
+
+CSS = ROOT / "nckl" / "assets" / "nckl.css"
+
+
+def test_aucune_majuscule_forcee():
+    """Un texte en majuscules se lit 13 % moins vite (Tullis, 1988)."""
+    css = CSS.read_text(encoding="utf-8")
+    sans_commentaires = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    fautes = [l for l in sans_commentaires.splitlines()
+              if "text-transform" in l and "uppercase" in l]
+    assert not fautes, "majuscules forcées : " + " | ".join(fautes)
+
+
+def test_la_prose_est_bornee_en_largeur():
+    """« La lecture est améliorée si la ligne fait 50 à 55 caractères. »"""
+    css = CSS.read_text(encoding="utf-8")
+    assert "--prose:" in css
+    assert "max-width: var(--prose)" in css
+    # les grilles et schémas, eux, doivent rester larges
+    assert "max-width: none" in css
+
+
+def test_les_cibles_tactiles_sont_assez_grandes():
+    """Loi de Fitts : plus la cible est grande, plus on l'atteint vite."""
+    css = CSS.read_text(encoding="utf-8")
+    assert "--touch: 44px" in css
+    for selecteur in ("button.icon", ".mainnav a", ".search input", ".item"):
+        bloc = css.split(selecteur, 1)[1].split("}", 1)[0]
+        assert "var(--touch)" in bloc or "48px" in bloc, f"{selecteur} sans cible minimale"
+    assert "@media (pointer: coarse)" in css, "pas de renfort des cibles au doigt"
+
+
+def test_chaque_page_dit_ou_l_on_est(site):
+    """Guidage : la page courante est marquée dans le menu."""
+    out, _ = site
+    for nom in ("index.html", "cours.html", "exercices.html", "progression.html",
+                "motifs.html", "parcours.html", "comment-lire.html"):
+        txt = (out / nom).read_text(encoding="utf-8")
+        assert txt.count('aria-current="page"') == 1, f"{nom} ne marque pas sa rubrique"
+        assert f'href="{nom}" aria-current="page"' in txt, f"{nom} marque la mauvaise rubrique"
+
+
+def test_le_menu_ne_depasse_pas_sept_entrees(site):
+    """Concision : au-delà de 7±2, un menu cesse d'être lu (Miller, 1956)."""
+    out, _ = site
+    txt = (out / "index.html").read_text(encoding="utf-8")
+    nav = txt.split('<nav class="mainnav"', 1)[1].split("</nav>", 1)[0]
+    assert 3 <= nav.count("<a ") <= 7, f"{nav.count('<a ')} entrées de menu"
+
+
+def test_la_navigation_marche_sans_javascript(site):
+    """Le menu est un <details> : il s'ouvre sans script, au clavier compris."""
+    out, _ = site
+    txt = (out / "index.html").read_text(encoding="utf-8")
+    assert "<details class=\"menu\">" in txt
+    assert "<summary" in txt
+    css = CSS.read_text(encoding="utf-8")
+    assert ".menu[open] ~ .mainnav" in css, "l'ouverture doit être purement CSS"
+    # la nav est HORS du <details> : un <details> fermé cache ses enfants,
+    # ce qui ferait disparaître le menu sur grand écran.
+    avant = txt.split('<nav class="mainnav"', 1)[0]
+    assert "</details>" in avant, "la navigation ne doit pas être dans le <details>"
+
+
+def test_on_peut_aller_droit_au_contenu(site):
+    out, _ = site
+    for nom in ("index.html", "exercices.html"):
+        txt = (out / nom).read_text(encoding="utf-8")
+        assert 'class="skip"' in txt and 'id="contenu"' in txt
+        assert "<main" in txt
+
+
+def test_les_reglages_de_confort_existent(site):
+    """Souplesse : « l'outil doit s'adapter à l'homme et non l'inverse »."""
+    out, _ = site
+    txt = (out / "index.html").read_text(encoding="utf-8")
+    assert 'id="theme-btn"' in txt and 'id="size-btn"' in txt
+    css = CSS.read_text(encoding="utf-8")
+    assert '[data-size="grand"]' in css and '[data-size="tres-grand"]' in css
+    assert "prefers-reduced-motion" in css
+
+
+def test_aucun_point_d_exclamation_dans_les_messages(site):
+    """« Messages sans point d'exclamation ni mot hostile. »"""
+    out, _ = site
+    # Mots que le cours proscrit : ceux qui accusent l'utilisateur ou dramatisent.
+    # « interdit » est exclu de la liste : c'est un verbe français ordinaire, et
+    # une question d'identité de famille l'emploie à bon droit.
+    hostiles = ("erreur fatale", "vous avez échoué", "opération illégale",
+                "vous devez obligatoirement")
+    for page in sorted(out.rglob("*.html")):
+        txt = page.read_text(encoding="utf-8")
+        visible = re.sub(r"<script.*?</script>", "", txt, flags=re.S)
+        visible = re.sub(r"<[^>]+>", " ", visible)
+        assert "!" not in visible, f"{page.name} contient un point d'exclamation"
+        for mot in hostiles:
+            assert mot not in visible.lower(), f"{page.name} : « {mot} »"
+
+
+def test_un_schema_qui_defile_le_dit(site):
+    """Guidage : rien ne doit se cacher hors de l'écran sans prévenir."""
+    out, _ = site
+    txt = (out / "n" / "net.arp_cache.html").read_text(encoding="utf-8")
+    assert txt.count('class="diagram"') == txt.count('class="scroll-hint"'), (
+        "chaque schéma doit annoncer qu'il défile sur petit écran")
+
+
+def test_la_recherche_a_un_etat_vide():
+    """Gestion des erreurs : un résultat vide dit quoi faire."""
+    js = (ROOT / "nckl" / "assets" / "nckl.js").read_text(encoding="utf-8")
+    assert "Aucune notion ne porte ce nom" in js
+    assert "notions trouvées" in js, "le nombre de résultats doit être annoncé"
+
+
+def test_une_question_peut_etre_reprise():
+    """Contrôle explicite : on tolère le changement de décision."""
+    js = (ROOT / "nckl" / "assets" / "quiz.js").read_text(encoding="utf-8")
+    assert "Reprendre cette question" in js
+    assert "compte[q.id]" in js, "une reprise ne doit pas regonfler le score affiché"
+
+
+def test_la_couleur_n_est_jamais_seule():
+    """« Ce ne doit pas être le seul élément discriminant. »"""
+    css = CSS.read_text(encoding="utf-8")
+    for etat in (".right", ".wrong"):
+        bloc = css.split("button.choice" + etat + "::before", 1)
+        assert len(bloc) == 2, f"l'état {etat} n'a pas de marque non colorée"
+    assert '.tag.st-validated' in css and 'st-stub' in css
