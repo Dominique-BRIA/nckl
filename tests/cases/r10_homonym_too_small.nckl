@@ -1,0 +1,2 @@
+NOTION net.a : net.protocol { name: "A" source: [rfc.1] }
+HOMONYM [net.a]   # !R10.homonym_size

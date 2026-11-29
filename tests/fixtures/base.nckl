@@ -1,0 +1,2 @@
+# Fixtures communes aux cas de test : deux sources.
+SOURCE rfc.1 { type: rfc ref: "RFC 1" title: "Source de test" }

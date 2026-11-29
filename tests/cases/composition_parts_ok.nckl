@@ -1,0 +1,7 @@
+NOTION net.frame : net.data_unit { name: "Trame" grain = unit source: [rfc.1] }
+NOTION net.mac : net.identifier { name: "MAC" source: [rfc.1] }
+COMPOSITION net.ethernet {
+  name: "Ethernet"
+  parts: { frame: net.frame, addressing: net.mac }
+  source: [rfc.1]
+}

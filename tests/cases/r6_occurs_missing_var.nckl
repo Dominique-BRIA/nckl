@@ -1,0 +1,4 @@
+NOTION net.t1 : net.structure { name: "Table 1" source: [rfc.1] has_key -> net.k1  has_value -> net.v1 }
+NOTION net.k1 : net.identifier { name: "Clé 1" source: [rfc.1] }
+NOTION net.v1 : net.identifier { name: "Valeur 1" source: [rfc.1] }
+OCCURS pat.key_value_table { T = net.t1, K = net.k1 }   # !R6.occurs_vars

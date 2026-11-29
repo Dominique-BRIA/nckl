@@ -1,0 +1,4 @@
+PATTERN pat.single "Un seul lien" {   # !R6.trivial
+  vars: { T: state, K: any }
+  T has_key K
+}

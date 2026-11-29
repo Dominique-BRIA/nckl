@@ -1,0 +1,25 @@
+# Mini-corpus multi-domaines : transfert par motifs.
+SOURCE src.mini { type: internal ref: "mini-corpus de test" title: "Corpus de test multi-domaines" }
+
+# Programmation : table des symboles = même motif que le cache ARP
+NOTION prog.symbol_table : prog.table { name: "Table des symboles" definition: "Associe un nom de variable à son adresse." source: [src.mini] has_key -> prog.var_name  has_value -> prog.address }
+NOTION prog.var_name : prog.identifier { name: "Nom de variable" source: [src.mini] designates -> prog.process }
+NOTION prog.address : prog.identifier { name: "Adresse mémoire" source: [src.mini] designates -> prog.process }
+NOTION prog.process : prog.entity { name: "Processus" source: [src.mini] }
+OCCURS pat.key_value_table { T = prog.symbol_table, K = prog.var_name, V = prog.address }
+OCCURS pat.id_resolution { T = prog.symbol_table, A = prog.var_name, B = prog.address, X = prog.process }
+OCCURS pat.key_value_table { T = net.arp_cache, K = net.ipv4_address, V = net.mac_address }
+ALIGN net.ipv4_address ~analogous prog.var_name via pat.key_value_table { why: "clé de recherche vers une adresse de niveau inférieur" }
+ALIGN net.mac_address ~analogous prog.address via pat.key_value_table
+
+# Physique : grandeurs
+NOTION phys.voltage : phys.quantity { name: "Tension" unit = "V" source: [src.mini] }
+NOTION phys.current : phys.quantity { name: "Intensité" unit = "A" source: [src.mini] }
+NOTION phys.resistance : phys.quantity { name: "Résistance" unit = "Ω" source: [src.mini] }
+NOTION phys.ohm_law : phys.law { name: "Loi d'Ohm" definition: "La tension est proportionnelle à l'intensité." source: [src.mini] }
+NOTION net.bandwidth : net.property { name: "Débit" unit = "bit/s" source: [src.mini] }
+
+# Français
+NOTION fr.noun : fr.word_class { name: "Nom" source: [src.mini] occupies -> fr.subject }
+NOTION fr.subject : fr.function { name: "Sujet" source: [src.mini] }
+NOTION fr.agreement : fr.rule { name: "Accord sujet-verbe" source: [src.mini] }

@@ -1,0 +1,374 @@
+# CORPUS RÉSEAU, tour 1 : les 10 notions du test et leur contexte immédiat.
+# Notions du test : Ethernet, trame Ethernet, adresse MAC, ARP, IPv4, TCP, segment TCP,
+# retransmission, table de routage, routage (scindé en acheminement et calcul des routes).
+
+# ---------------------------------------------------------------- identifiants
+NOTION net.mac_address : net.identifier {
+  name: "Adresse MAC"
+  alias: ["adresse physique", "adresse matérielle"]
+  definition: "Identifiant de 48 bits d'une interface réseau sur son réseau local ; la couche liaison l'utilise pour désigner l'émetteur et le destinataire d'une trame."
+  level: introductory
+  size_bits = 48
+  scope = link
+  designates -> net.network_interface
+  source: [ieee.802.3]
+  status: validated
+  reviewed_by: "Revue de test, 2026-11-29"
+}
+
+NOTION net.ipv4_address : net.identifier {
+  name: "Adresse IPv4"
+  alias: ["adresse IP"]
+  definition: "Identifiant de 32 bits d'une interface au niveau réseau, composé d'une partie réseau (préfixe) et d'une partie hôte."
+  level: introductory
+  size_bits = 32
+  scope = network
+  designates -> net.network_interface
+  source: [rfc.791]
+}
+
+NOTION net.tcp_port : net.identifier {
+  name: "Port TCP"
+  alias: ["port"]
+  definition: "Entier de 16 bits qui, avec l'adresse IP, désigne l'extrémité d'une communication TCP au sein d'un équipement."
+  level: introductory
+  size_bits = 16
+  scope = transport
+  source: [rfc.9293]
+}
+
+NOTION net.ip_prefix : net.identifier {
+  name: "Préfixe IP"
+  status: stub
+}
+
+# ---------------------------------------------------------------- points de connexion et supports
+NOTION net.network_interface : net.connection_point {
+  name: "Interface réseau"
+  alias: ["interface"]
+  definition: "Point par lequel un équipement se raccorde à un réseau ; elle porte une adresse MAC et, selon la configuration, une ou plusieurs adresses IP."
+  level: introductory
+  layer = [link, network]
+  source: [src.internal]
+}
+
+NOTION net.switch_port : net.connection_point {
+  name: "Port de commutateur"
+  alias: ["port"]
+  status: stub
+}
+
+NOTION net.physical_port : net.connection_point {
+  name: "Port physique"
+  alias: ["port"]
+  status: stub
+}
+
+HOMONYM [net.tcp_port, net.switch_port, net.physical_port] { hint: "port" }
+
+NOTION net.lan_segment : net.medium {
+  name: "Segment de réseau local"
+  alias: ["segment"]
+  status: stub
+}
+
+# ---------------------------------------------------------------- unités de données
+NOTION net.transport_pdu : net.data_unit {
+  name: "Unité de données de transport"
+  definition: "Notion générale des unités produites par un protocole de transport (segment TCP, datagramme UDP) ; IP les encapsule sans les distinguer."
+  level: intermediate
+  grain = unit
+  layer = [transport]
+  abstract: true
+  source: [src.internal]
+}
+
+NOTION net.app_data : net.data_unit {
+  name: "Données applicatives"
+  definition: "Flux ou messages produits par une application et confiés à la couche transport."
+  level: introductory
+  grain = unit
+  layer = [application]
+  abstract: true
+  source: [src.internal]
+}
+
+NOTION net.tcp_segment : net.data_unit {
+  name: "Segment TCP"
+  alias: ["segment"]
+  definition: "Unité de données du protocole TCP : un en-tête TCP suivi d'une charge utile de données applicatives."
+  level: introductory
+  grain = unit
+  layer = [transport]
+  is_a -> net.transport_pdu
+  source: [rfc.9293]
+}
+
+HOMONYM [net.tcp_segment, net.lan_segment] { hint: "segment" }
+
+NOTION net.tcp_src_port : net.data_unit {
+  name: "Champ port source TCP"
+  grain = field
+  size_bits = 16
+  part_of -> net.tcp_segment
+  carries -> net.tcp_port
+  source: [rfc.9293]
+}
+NOTION net.tcp_dst_port : net.data_unit {
+  name: "Champ port destination TCP"
+  grain = field
+  size_bits = 16
+  part_of -> net.tcp_segment
+  carries -> net.tcp_port
+  source: [rfc.9293]
+}
+NOTION net.tcp_seq_number : net.data_unit {
+  name: "Champ numéro de séquence TCP"
+  grain = field
+  size_bits = 32
+  part_of -> net.tcp_segment
+  source: [rfc.9293]
+}
+NOTION net.tcp_window : net.data_unit {
+  name: "Champ fenêtre TCP"
+  grain = field
+  size_bits = 16
+  part_of -> net.tcp_segment
+  source: [rfc.9293]
+}
+NOTION net.tcp_payload : net.data_unit {
+  name: "Charge utile TCP"
+  grain = field
+  part_of -> net.tcp_segment
+  carries -> net.app_data
+  source: [rfc.9293]
+}
+
+NOTION net.ip_packet : net.data_unit {
+  name: "Paquet IP"
+  alias: ["paquet"]
+  definition: "Unité de données du protocole IP : un en-tête IP suivi d'une charge utile qui contient l'unité de transport."
+  level: introductory
+  grain = unit
+  layer = [network]
+  source: [rfc.791]
+}
+NOTION net.ipv4_ttl : net.data_unit {
+  name: "Champ durée de vie IPv4 (TTL)"
+  grain = field
+  size_bits = 8
+  part_of -> net.ip_packet
+  source: [rfc.791]
+}
+NOTION net.ipv4_payload : net.data_unit {
+  name: "Charge utile IPv4"
+  grain = field
+  part_of -> net.ip_packet
+  carries -> net.transport_pdu
+  source: [rfc.791]
+}
+
+NOTION net.ethernet_frame : net.data_unit {
+  name: "Trame Ethernet"
+  alias: ["trame"]
+  definition: "Unité de données de la couche liaison d'Ethernet : adresses destination et source, type, charge utile et séquence de contrôle."
+  level: introductory
+  grain = unit
+  layer = [link]
+  source: [ieee.802.3]
+}
+NOTION net.eth_dst_mac : net.data_unit {
+  name: "Champ adresse MAC destination"
+  grain = field
+  size_bits = 48
+  part_of -> net.ethernet_frame
+  carries -> net.mac_address
+  source: [ieee.802.3]
+}
+NOTION net.eth_src_mac : net.data_unit {
+  name: "Champ adresse MAC source"
+  grain = field
+  size_bits = 48
+  part_of -> net.ethernet_frame
+  carries -> net.mac_address
+  source: [ieee.802.3]
+}
+NOTION net.eth_type : net.data_unit {
+  name: "Champ type Ethernet"
+  grain = field
+  size_bits = 16
+  part_of -> net.ethernet_frame
+  source: [ieee.802.3]
+}
+NOTION net.eth_payload : net.data_unit {
+  name: "Charge utile Ethernet"
+  grain = field
+  part_of -> net.ethernet_frame
+  carries -> net.ip_packet, net.arp_message
+  source: [ieee.802.3]
+}
+NOTION net.eth_fcs : net.data_unit {
+  name: "Séquence de contrôle de trame"
+  grain = field
+  size_bits = 32
+  part_of -> net.ethernet_frame
+  source: [ieee.802.3]
+}
+
+NOTION net.arp_message : net.data_unit {
+  name: "Message ARP"
+  status: stub
+}
+
+# ---------------------------------------------------------------- protocoles
+NOTION net.ipv4 : net.protocol {
+  name: "IPv4"
+  alias: ["Internet Protocol version 4"]
+  definition: "Protocole de la couche réseau, sans connexion et sans garantie de livraison, qui achemine des paquets de la source à la destination grâce aux adresses IPv4."
+  level: introductory
+  layer = [network]
+  connection_oriented = false
+  reliable = false
+  encapsulates -> net.transport_pdu
+  produces -> net.ip_packet
+  uses -> net.ipv4_address
+  source: [rfc.791]
+}
+
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  alias: ["Transmission Control Protocol"]
+  definition: "Protocole de transport orienté connexion qui assure entre deux applications un échange fiable et ordonné d'un flux d'octets."
+  level: intermediate
+  layer = [transport]
+  connection_oriented = true
+  reliable = true
+  encapsulates -> net.app_data
+  produces -> net.tcp_segment
+  implements -> net.retransmission, net.flow_control
+  uses -> net.tcp_port
+  source: [rfc.9293]
+}
+
+NOTION net.arp : net.protocol {
+  name: "ARP"
+  alias: ["Address Resolution Protocol"]
+  definition: "Protocole qui associe, sur un même réseau local, l'adresse IPv4 d'une interface à son adresse MAC : une requête est diffusée, la réponse est renvoyée à l'interface demandeuse."
+  level: intermediate
+  layer = [link, network]
+  connection_oriented = false
+  reliable = false
+  produces -> net.arp_message
+  consults -> net.arp_cache
+  updates -> net.arp_cache
+  source: [rfc.826]
+}
+
+NOTION net.ethernet_phy : net.protocol {
+  name: "Couches physiques Ethernet"
+  status: stub
+}
+
+# ---------------------------------------------------------------- mécanismes
+NOTION net.retransmission : net.mechanism {
+  name: "Retransmission TCP"
+  alias: ["retransmission"]
+  definition: "Mécanisme par lequel l'émetteur TCP renvoie un segment dont l'accusé de réception n'est pas arrivé avant l'expiration d'un temporisateur."
+  level: intermediate
+  layer = [transport]
+  triggered_by -> net.rto_expiry
+  source: [rfc.9293, rfc.6298]
+}
+
+NOTION net.flow_control : net.mechanism {
+  name: "Contrôle de flux TCP"
+  status: stub
+}
+
+NOTION net.forwarding : net.mechanism {
+  name: "Acheminement IP"
+  alias: ["routage", "forwarding"]
+  definition: "Opération par laquelle un routeur choisit, pour chaque paquet reçu, l'interface de sortie et le prochain saut d'après la table de routage, puis réexpédie le paquet."
+  level: intermediate
+  layer = [network]
+  consults -> net.routing_table
+  transforms -> net.ip_packet
+  source: [rfc.1812]
+}
+
+NOTION net.route_computation : net.mechanism {
+  name: "Calcul des routes"
+  alias: ["routage"]
+  definition: "Opération qui construit ou met à jour la table de routage, à la main (routes statiques) ou grâce à un protocole de routage."
+  level: intermediate
+  layer = [network]
+  updates -> net.routing_table
+  source: [rfc.1812]
+}
+
+HOMONYM [net.forwarding, net.route_computation] { hint: "routage" }
+
+NOTION net.ethernet_access : net.mechanism {
+  name: "Méthode d'accès au support Ethernet"
+  status: stub
+}
+
+# ---------------------------------------------------------------- structures
+NOTION net.routing_table : net.structure {
+  name: "Table de routage"
+  definition: "Structure qui associe à chaque préfixe de destination un prochain saut et une interface de sortie ; elle est consultée pour chaque paquet à acheminer."
+  level: intermediate
+  layer = [network]
+  has_key -> net.ip_prefix
+  has_value -> net.ipv4_address, net.network_interface
+  source: [rfc.1812]
+}
+
+NOTION net.arp_cache : net.structure {
+  name: "Cache ARP"
+  alias: ["table ARP"]
+  definition: "Structure locale qui conserve les associations récentes entre adresse IPv4 et adresse MAC apprises par ARP."
+  level: intermediate
+  layer = [link, network]
+  has_key -> net.ipv4_address
+  has_value -> net.mac_address
+  source: [rfc.826]
+}
+
+# ---------------------------------------------------------------- événements
+NOTION net.rto_expiry : net.event {
+  name: "Expiration du temporisateur de retransmission"
+  definition: "Instant où le délai d'attente d'un accusé de réception est écoulé sans qu'il soit arrivé."
+  level: intermediate
+  source: [rfc.6298]
+}
+
+# ---------------------------------------------------------------- compositions
+COMPOSITION net.ethernet {
+  name: "Ethernet"
+  definition: "Famille de technologies de réseau local normalisée par l'IEEE 802.3 : format de trame, adressage MAC, méthode d'accès au support et couches physiques."
+  level: introductory
+  parts: { frame: net.ethernet_frame, addressing: net.mac_address,
+           access: net.ethernet_access, phy: net.ethernet_phy }
+  source: [ieee.802.3]
+}
+
+# ---------------------------------------------------------------- prérequis pédagogiques
+PREREQ net.network_interface -> net.mac_address
+PREREQ net.mac_address -> net.ethernet_frame { strength: essential }
+PREREQ net.ethernet_frame -> net.arp { strength: recommended }
+PREREQ net.ipv4_address -> net.arp { strength: essential }
+PREREQ net.ipv4_address -> net.routing_table
+PREREQ net.routing_table -> net.forwarding
+PREREQ net.arp -> net.forwarding { strength: recommended
+  why: "le routeur doit résoudre l'adresse MAC du prochain saut pour construire la trame" }
+PREREQ net.ipv4 -> net.tcp { strength: recommended }
+PREREQ net.tcp -> net.tcp_segment
+PREREQ net.tcp_segment -> net.retransmission
+PREREQ net.forwarding -> net.route_computation { strength: recommended }
+
+# ---------------------------------------------------------------- occurrences de motifs
+OCCURS pat.id_resolution { T = net.arp_cache, A = net.ipv4_address, B = net.mac_address, X = net.network_interface }
+OCCURS pat.lookup_transform { M = net.forwarding, T = net.routing_table, U = net.ip_packet }
+OCCURS pat.key_value_table { T = net.arp_cache, K = net.ipv4_address, V = net.mac_address }
+OCCURS pat.key_value_table { T = net.routing_table, K = net.ip_prefix, V = net.ipv4_address }

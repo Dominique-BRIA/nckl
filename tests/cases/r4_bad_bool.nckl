@@ -1,0 +1,5 @@
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  source: [rfc.1]
+  connection_oriented = "oui"   # !R4.value
+}

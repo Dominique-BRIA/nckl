@@ -1,0 +1,22 @@
+# DOMAINE PROGRAMMATION (amorce) : prouve que le noyau accueille un autre domaine sans changer.
+DOMAIN prog "Programmation"
+FAMILY prog.identifier : identifier "Identifiants" {
+  question: "Quoi désigne-t-il, dans quelle portée, qui le résout ?"
+  attrs: { }
+}
+FAMILY prog.table : state "Tables et structures de données" {
+  question: "Que stocke-t-elle, indexée par quoi, quelles opérations ?"
+  attrs: { }
+}
+FAMILY prog.value : datum "Valeurs et types" {
+  question: "Quelle est sa forme, sa taille, sa représentation ?"
+  attrs: { }
+}
+FAMILY prog.operation : operation "Opérations" {
+  question: "Que lit-elle, que modifie-t-elle, que produit-elle ?"
+  attrs: { }
+}
+FAMILY prog.entity : entity "Entités d'exécution" {
+  question: "Qui exécute, qui possède quoi ?"
+  attrs: { }
+}

@@ -1,0 +1,7 @@
+NOTION net.tcp : net.protocol { name: "TCP" source: [rfc.1] }
+NOTION net.udp : net.protocol { name: "UDP" source: [rfc.1] is_a -> net.tcp }
+NOTION net.flow_control : net.mechanism {
+  name: "Contrôle de flux"
+  source: [rfc.1]
+  is_a -> net.tcp   # !R3.same_family
+}

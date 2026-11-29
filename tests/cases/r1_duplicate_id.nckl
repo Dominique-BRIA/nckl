@@ -1,0 +1,2 @@
+NOTION net.tcp : net.protocol { name: "TCP" source: [rfc.1] }
+NOTION net.tcp : net.protocol { name: "TCP bis" source: [rfc.1] }   # !R1.duplicate

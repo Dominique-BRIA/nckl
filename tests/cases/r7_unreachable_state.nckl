@@ -1,0 +1,10 @@
+NOTION net.tcp : net.protocol { name: "TCP" source: [rfc.1] }
+NOTION net.evt_open : net.event { name: "Ouverture active" source: [rfc.1] }
+NOTION net.evt_ack : net.event { name: "Réception d'un accusé" source: [rfc.1] }
+MACHINE net.tcp_mini for net.tcp {   # !W702 "ORPHAN"
+  initial: CLOSED
+  final: [CLOSED]
+  CLOSED --net.evt_open--> OPEN
+  OPEN --net.evt_ack--> CLOSED
+  ORPHAN --net.evt_ack--> CLOSED
+}

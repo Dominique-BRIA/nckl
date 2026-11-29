@@ -1,0 +1,2 @@
+NOTION net.f1 : net.data_unit { name: "F1" source: [rfc.1] part_of -> net.f2 }
+NOTION net.f2 : net.data_unit { name: "F2" source: [rfc.1] part_of -> net.f1 }   # !R5.acyclic

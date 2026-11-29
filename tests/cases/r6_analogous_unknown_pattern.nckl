@@ -1,0 +1,9 @@
+NOTION net.t1 : net.structure { name: "Table 1" source: [rfc.1] has_key -> net.k1  has_value -> net.v1 }
+NOTION net.k1 : net.identifier { name: "Clé 1" source: [rfc.1] }
+NOTION net.v1 : net.identifier { name: "Valeur 1" source: [rfc.1] }
+NOTION net.t2 : net.structure { name: "Table 2" source: [rfc.1] has_key -> net.k2  has_value -> net.v2 }
+NOTION net.k2 : net.identifier { name: "Clé 2" source: [rfc.1] }
+NOTION net.v2 : net.identifier { name: "Valeur 2" source: [rfc.1] }
+OCCURS pat.key_value_table { T = net.t1, K = net.k1, V = net.v1 }
+OCCURS pat.key_value_table { T = net.t2, K = net.k2, V = net.v2 }
+ALIGN net.k1 ~analogous net.k2 via pat.nope   # !E100 "pat.nope"

@@ -1,0 +1,56 @@
+# DOMAINE RÉSEAU : familles (spécialisations des natures) et attributs autorisés.
+
+DOMAIN net "Réseau informatique"
+
+FAMILY net.actor : entity "Acteurs et équipements" {
+  question: "Qui ou quoi agit sur le réseau, que voit-il, que décide-t-il ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+FAMILY net.medium : entity "Supports de transmission" {
+  question: "Par quoi circule le signal, avec quelles limites physiques ?"
+  attrs: { }
+}
+FAMILY net.connection_point : entity "Points de connexion" {
+  question: "Où une entité se raccorde-t-elle, et à quoi cela donne-t-il accès ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+FAMILY net.role : role "Rôles" {
+  question: "Quelle position une entité occupe-t-elle dans un échange ?"
+  attrs: { }
+}
+FAMILY net.identifier : identifier "Identifiants et adressage" {
+  question: "Quoi désigne-t-il, sur quelle portée, sur combien de bits, qui l'attribue ?"
+  attrs: { size_bits: int, scope: enum(link, network, transport, application, global) }
+}
+FAMILY net.data_unit : datum "Unités de données" {
+  question: "Qui la fabrique, qui la lit, quels champs, quelle taille, que contient-elle ?"
+  attrs: {
+    grain: enum(unit, field),
+    size_bits: int,
+    layer: list(enum(physical, link, network, transport, application))
+  }
+}
+FAMILY net.protocol : rule "Protocoles et normes" {
+  question: "Quel problème d'échange règle-t-il, entre qui, avec quels messages et quels états ?"
+  attrs: {
+    layer: list(enum(physical, link, network, transport, application)),
+    connection_oriented: bool,
+    reliable: bool
+  }
+}
+FAMILY net.mechanism : operation "Mécanismes et opérations" {
+  question: "Quel problème résout-il, avec quelle entrée, quelle structure consultée, quelle décision, quelle sortie ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+FAMILY net.structure : state "Structures et états" {
+  question: "Quelle clé, quelle valeur, qui écrit, qui lit, quelle durée de vie ?"
+  attrs: { layer: list(enum(physical, link, network, transport, application)) }
+}
+FAMILY net.property : quantity "Propriétés et mesures" {
+  question: "Que mesure-t-elle, en quelle unité, qu'est-ce qui la fait varier, comment la mesurer ?"
+  attrs: { unit: string }
+}
+FAMILY net.event : event "Événements et anomalies" {
+  question: "Quelle est la cause, le symptôme, la détection, la conséquence ?"
+  attrs: { }
+}

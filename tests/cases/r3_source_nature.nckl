@@ -1,0 +1,6 @@
+NOTION net.router : net.actor {
+  name: "Routeur"
+  source: [rfc.1]
+  implements -> net.flow_control   # !R3.source
+}
+NOTION net.flow_control : net.mechanism { name: "Contrôle de flux" source: [rfc.1] }

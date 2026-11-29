@@ -1,0 +1,5 @@
+COMPOSITION net.ethernet {
+  name: "Ethernet"
+  source: [rfc.1]
+  layer = [link]   # !R4.unknown_attr
+}

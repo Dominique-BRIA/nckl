@@ -1,0 +1,14 @@
+# DOMAINE FRANÇAIS (amorce) : teste rôle, règle, identifiant dans un domaine non technique.
+DOMAIN fr "Français"
+FAMILY fr.word_class : entity "Classes de mots" {
+  question: "Quel rôle joue-t-elle dans la phrase, comment s'accorde-t-elle ?"
+  attrs: { }
+}
+FAMILY fr.function : role "Fonctions grammaticales" {
+  question: "Quelle position occupe le mot dans la phrase ?"
+  attrs: { }
+}
+FAMILY fr.rule : rule "Règles" {
+  question: "Quelle condition, quelle conséquence, quelles exceptions ?"
+  attrs: { }
+}

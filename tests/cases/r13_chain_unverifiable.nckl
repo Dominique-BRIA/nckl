@@ -1,0 +1,8 @@
+NOTION net.segment : net.data_unit { name: "Segment" grain = unit source: [rfc.1] }
+NOTION net.packet : net.data_unit { name: "Paquet" grain = unit source: [rfc.1] }
+NOTION net.ip : net.protocol {
+  name: "IP"
+  source: [rfc.1]
+  encapsulates -> net.segment
+  produces -> net.packet   # !W1301
+}

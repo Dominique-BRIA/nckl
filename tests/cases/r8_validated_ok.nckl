@@ -1,0 +1,8 @@
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  definition: "Protocole de transport."
+  level: introductory
+  source: [rfc.1]
+  status: validated
+  reviewed_by: "Relecteur"
+}

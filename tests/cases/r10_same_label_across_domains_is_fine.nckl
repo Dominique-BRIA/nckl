@@ -1,0 +1,2 @@
+NOTION net.t : net.structure { name: "Table de routage" alias: ["table"] source: [rfc.1] }
+NOTION prog.t : prog.table { name: "Table de hachage" alias: ["table"] source: [rfc.1] }

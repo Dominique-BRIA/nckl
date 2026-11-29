@@ -1,0 +1,3 @@
+NOTION net.a : net.protocol { name: "A" source: [rfc.1] is_a -> net.b }
+NOTION net.b : net.protocol { name: "B" source: [rfc.1] is_a -> net.c }
+NOTION net.c : net.protocol { name: "C" source: [rfc.1] is_a -> net.a }   # !R5.acyclic

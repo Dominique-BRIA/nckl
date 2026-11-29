@@ -1,0 +1,14 @@
+# DOMAINE PHYSIQUE (amorce) : teste la nature « quantity ».
+DOMAIN phys "Physique"
+FAMILY phys.quantity : quantity "Grandeurs" {
+  question: "Quelle unité, quelle dimension, comment la mesure-t-on ?"
+  attrs: { unit: string }
+}
+FAMILY phys.law : rule "Lois" {
+  question: "Quelles grandeurs relie-t-elle, sous quelles conditions ?"
+  attrs: { }
+}
+FAMILY phys.entity : entity "Objets physiques" {
+  question: "Quel objet, quelles grandeurs le caractérisent ?"
+  attrs: { }
+}

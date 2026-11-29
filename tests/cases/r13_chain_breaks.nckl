@@ -1,0 +1,16 @@
+NOTION net.app_data : net.data_unit { name: "Données" grain = unit abstract: true source: [rfc.1] }
+NOTION net.segment : net.data_unit { name: "Segment" grain = unit source: [rfc.1] }
+NOTION net.packet : net.data_unit { name: "Paquet" grain = unit source: [rfc.1] }
+NOTION net.packet_payload : net.data_unit {
+  name: "Charge utile du paquet"
+  grain = field
+  part_of -> net.packet
+  carries -> net.app_data
+  source: [rfc.1]
+}
+NOTION net.ip : net.protocol {
+  name: "IP"
+  source: [rfc.1]
+  encapsulates -> net.segment
+  produces -> net.packet   # !R13.chain
+}

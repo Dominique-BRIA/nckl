@@ -1,0 +1,5 @@
+COMPOSITION net.ethernet {
+  name: "Ethernet"
+  parts: { frame: net.ghost }   # !E100 "net.ghost"
+  source: [rfc.1]
+}

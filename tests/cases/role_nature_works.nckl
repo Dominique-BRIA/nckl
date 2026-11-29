@@ -1,0 +1,2 @@
+NOTION net.browser : net.actor { name: "Navigateur" source: [rfc.1] occupies -> net.client }
+NOTION net.client : net.role { name: "Client" source: [rfc.1] }

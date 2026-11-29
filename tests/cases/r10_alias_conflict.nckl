@@ -1,0 +1,6 @@
+NOTION net.tcp_port : net.identifier { name: "Port TCP" alias: ["port"] source: [rfc.1] }
+NOTION net.switch_port : net.connection_point {
+  name: "Port de commutateur"
+  alias: ["port"]   # !R10.alias "HOMONYM"
+  source: [rfc.1]
+}

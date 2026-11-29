@@ -1,0 +1,6 @@
+PATTERN pat.bad "Signature fausse" {
+  vars: { T: state, K: any, U: any }
+  T designates K   # !R6.pattern_signature
+  T has_key U
+  T has_value K
+}

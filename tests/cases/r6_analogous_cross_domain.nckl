@@ -1,0 +1,10 @@
+NOTION prog.symbol_table : prog.table { name: "Table des symboles" source: [rfc.1] has_key -> prog.var_name  has_value -> prog.address }
+NOTION prog.var_name : prog.identifier { name: "Nom de variable" source: [rfc.1] }
+NOTION prog.address : prog.identifier { name: "Adresse mémoire" source: [rfc.1] }
+NOTION net.arp_cache : net.structure { name: "Cache ARP" source: [rfc.1] has_key -> net.ip  has_value -> net.mac }
+NOTION net.ip : net.identifier { name: "Adresse IP" source: [rfc.1] }
+NOTION net.mac : net.identifier { name: "Adresse MAC" source: [rfc.1] }
+OCCURS pat.key_value_table { T = prog.symbol_table, K = prog.var_name, V = prog.address }
+OCCURS pat.key_value_table { T = net.arp_cache, K = net.ip, V = net.mac }
+ALIGN net.ip ~analogous prog.var_name via pat.key_value_table
+ALIGN net.mac ~analogous prog.address via pat.key_value_table

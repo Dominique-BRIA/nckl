@@ -1,0 +1,78 @@
+// NCKL v0.2 : grammaire de référence (LALR, lexeur contextuel)
+// Les mots-clés sont en MAJUSCULES, les identifiants en minuscules (ID),
+// les états d'automate et variables de motif en MAJUSCULES (STATE).
+
+start: statement*
+
+?statement: nature_decl
+          | domain_decl
+          | family_decl
+          | relation_decl
+          | notion_decl
+          | composition_decl
+          | source_decl
+          | prereq_decl
+          | pattern_decl
+          | occurs_decl
+          | align_decl
+          | machine_decl
+          | homonym_decl
+          | tags_decl
+
+nature_decl: "NATURE" ID STRING
+domain_decl: "DOMAIN" ID STRING
+family_decl: "FAMILY" ID ":" ID STRING "{" notion_item* "}"
+relation_decl: "RELATION" ID STRING "{" field* "}"
+notion_decl: "NOTION" ID ":" ID "{" notion_item* "}"
+composition_decl: "COMPOSITION" ID "{" notion_item* "}"
+source_decl: "SOURCE" ID "{" field* "}"
+prereq_decl: "PREREQ" ID "->" ID ("{" field* "}")?
+pattern_decl: "PATTERN" ID STRING "{" pattern_item* "}"
+occurs_decl: "OCCURS" ID "{" binding ("," binding)* ","? "}"
+align_decl: "ALIGN" ID KIND ID ("via" ID)? ("{" field* "}")?
+machine_decl: "MACHINE" ID "for" ID "{" machine_item* "}"
+homonym_decl: "HOMONYM" "[" id_list "]" ("{" field* "}")?
+tags_decl: "TAGS" id_list
+
+?notion_item: field | attr_assign | link
+field: ID ":" value
+attr_assign: ID "=" value
+link: ID "->" id_list
+id_list: ID ("," ID)*
+
+?pattern_item: field | edge
+edge: STATE ID STATE
+binding: STATE "=" ID
+
+?machine_item: field | transition
+transition: STATE "--" ID guard? action? "-->" STATE
+guard: "[" STRING "]"
+action: "/" STRING
+
+?value: STRING -> v_str
+      | INT -> v_int
+      | TRUE -> v_true
+      | FALSE -> v_false
+      | ID -> v_id
+      | STATE -> v_state
+      | ID "@" STRING -> v_sref
+      | ID "(" (value ("," value)*)? ")" -> v_call
+      | list
+      | map
+
+list: "[" (value ("," value)* ","?)? "]"
+map: "{" (map_entry ("," map_entry)* ","?)? "}"
+map_entry: (ID | STATE) ":" value
+
+KIND: /~(equivalent|analogous|specializes|uses)/
+ID: /[a-z_][a-z0-9_]*(\.[a-z0-9_]+)*/
+STATE: /[A-Z][A-Z0-9_]*/
+STRING: /"([^"\\]|\\.)*"/
+INT: /-?[0-9]+/
+TRUE: "true"
+FALSE: "false"
+COMMENT: /#[^\n]*/
+
+%import common.WS
+%ignore WS
+%ignore COMMENT

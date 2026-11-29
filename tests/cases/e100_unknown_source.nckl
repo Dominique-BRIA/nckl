@@ -1,0 +1,4 @@
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  source: [rfc.999]   # !E100 "source inconnue"
+}

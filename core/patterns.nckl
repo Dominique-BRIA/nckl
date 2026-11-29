@@ -1,0 +1,29 @@
+# MOTIFS partagés entre domaines (couche commune).
+# Un motif est un petit graphe typé ; une occurrence est un homomorphisme typé vers la base.
+# Règle : un motif a au moins deux arêtes, sinon il s'applique à tout et ne dit rien.
+
+PATTERN pat.key_value_table "Table clé-valeur" {
+  vars: { T: state, K: any, V: any }
+  T has_key K
+  T has_value V
+}
+
+PATTERN pat.id_resolution "Résolution d'identifiants" {
+  vars: { T: state, A: identifier, B: identifier, X: entity }
+  T has_key A
+  T has_value B
+  A designates X
+  B designates X
+}
+
+PATTERN pat.lookup_transform "Consulter une table puis transformer" {
+  vars: { M: operation, T: state, U: datum }
+  M consults T
+  M transforms U
+}
+
+PATTERN pat.timeout_action "Expiration puis action" {
+  vars: { E: event, M: operation, T: state }
+  E triggers M
+  M updates T
+}

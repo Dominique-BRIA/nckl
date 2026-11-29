@@ -1,0 +1,5 @@
+NOTION net.mac : net.identifier {
+  name: "MAC"
+  source: [rfc.1]
+  size_bits = "quarante-huit"   # !R4.value
+}

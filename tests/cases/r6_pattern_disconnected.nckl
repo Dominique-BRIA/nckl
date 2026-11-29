@@ -1,0 +1,5 @@
+PATTERN pat.split "Déconnecté" {   # !R6.pattern_disconnected
+  vars: { T: state, K: any, U: state, L: any }
+  T has_key K
+  U has_key L
+}

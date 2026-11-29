@@ -1,0 +1,5 @@
+PATTERN pat.bad "Nature inconnue" {   # !R6.pattern_nature
+  vars: { T: etat, K: any }
+  T has_key K
+  T has_value K
+}

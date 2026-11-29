@@ -1,0 +1,6 @@
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  source: [rfc.1]
+  reviewed_by: "Relecteur"
+  status: validated   # !R12.definition # !R12.level
+}

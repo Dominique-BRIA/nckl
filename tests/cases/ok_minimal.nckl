@@ -1,0 +1,13 @@
+NOTION net.flow_control : net.mechanism {
+  name: "Contrôle de flux"
+  definition: "Limite le débit d'émission selon la capacité du récepteur."
+  level: intermediate
+  source: [rfc.1]
+}
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  layer = [transport]
+  connection_oriented = true
+  implements -> net.flow_control
+  source: [rfc.1]
+}

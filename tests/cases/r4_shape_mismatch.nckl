@@ -1,0 +1,10 @@
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  source: [rfc.1]
+  layer = transport   # !R4.value
+}
+NOTION net.mac : net.identifier {
+  name: "MAC"
+  source: [rfc.1]
+  size_bits = [48]   # !R4.value
+}

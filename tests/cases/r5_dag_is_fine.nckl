@@ -1,0 +1,8 @@
+NOTION net.a : net.protocol { name: "A" source: [rfc.1] }
+NOTION net.b : net.protocol { name: "B" source: [rfc.1] is_a -> net.a }
+NOTION net.c : net.protocol { name: "C" source: [rfc.1] is_a -> net.a }
+NOTION net.d : net.protocol { name: "D" source: [rfc.1] is_a -> net.b, net.c }
+PREREQ net.a -> net.b
+PREREQ net.a -> net.c
+PREREQ net.b -> net.d
+PREREQ net.c -> net.d

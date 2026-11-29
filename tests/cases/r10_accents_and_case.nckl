@@ -1,0 +1,6 @@
+NOTION net.a : net.protocol { name: "A" alias: ["Accès"] source: [rfc.1] }
+NOTION net.b : net.identifier {
+  name: "B"
+  alias: ["acces"]   # !R10.alias
+  source: [rfc.1]
+}

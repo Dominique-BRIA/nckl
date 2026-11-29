@@ -1,0 +1,86 @@
+# NOYAU NCKL v0.2 : couche commune à tous les domaines.
+# Natures, signatures de relations (au niveau des natures), étiquettes transversales.
+
+NATURE entity     "Entité"
+NATURE identifier "Identifiant"
+NATURE datum      "Donnée structurée"
+NATURE rule       "Règle"
+NATURE operation  "Opération"
+NATURE state      "État et mémoire"
+NATURE quantity   "Grandeur"
+NATURE event      "Événement"
+NATURE role       "Rôle"
+
+# Étiquettes transversales : jamais des familles (R11).
+TAGS security, performance
+
+# Signatures de relations. « any » = n'importe quelle nature, « composition » = assemblage.
+
+RELATION is_a "est une sorte de" {
+  from: [any]  to: [any]
+  inverse: has_kind  inverse_label: "a pour sorte"
+  acyclic: true  same_family: true
+}
+RELATION part_of "fait partie de" {
+  from: [any]  to: [composition, datum, entity]
+  inverse: has_part  inverse_label: "a pour partie"
+  acyclic: true
+}
+RELATION uses "utilise" {
+  from: [rule, operation, entity]  to: [rule, operation, state, identifier, datum]
+  inverse: used_by
+}
+RELATION implements "met en œuvre" {
+  from: [rule]  to: [operation]
+  inverse: implemented_by
+}
+RELATION encapsulates "encapsule" {
+  from: [rule, operation]  to: [datum]
+}
+RELATION produces "produit" {
+  from: [rule, operation]  to: [datum]
+  inverse: produced_by
+}
+RELATION consults "consulte" {
+  from: [entity, operation, rule]  to: [state]
+  inverse: consulted_by
+}
+RELATION updates "met à jour" {
+  from: [operation, rule]  to: [state]
+  inverse: updated_by
+}
+RELATION transforms "transforme" {
+  from: [operation]  to: [datum, state]
+}
+RELATION designates "désigne" {
+  from: [identifier]  to: [entity]
+  inverse: designated_by
+}
+RELATION qualifies "qualifie" {
+  from: [quantity]  to: [entity, operation, rule, datum]
+}
+RELATION measured_by "se mesure avec" {
+  from: [quantity]  to: [operation]
+}
+RELATION triggers "déclenche" {
+  from: [event, operation]  to: [operation, event]
+  inverse: triggered_by
+}
+RELATION causes "provoque" {
+  from: [event]  to: [event]
+  inverse: caused_by
+}
+RELATION carries "porte" {
+  from: [datum]  to: [identifier, quantity, datum]
+  inverse: carried_by
+}
+RELATION has_key "a pour clé" {
+  from: [state]  to: [identifier, datum]
+}
+RELATION has_value "a pour valeur" {
+  from: [state]  to: [identifier, entity, datum, quantity]
+}
+RELATION occupies "occupe" {
+  from: [entity]  to: [role]
+  inverse: occupied_by
+}

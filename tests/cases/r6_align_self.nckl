@@ -1,0 +1,2 @@
+NOTION net.a : net.protocol { name: "A" source: [rfc.1] }
+ALIGN net.a ~uses net.a   # !R6.align_self

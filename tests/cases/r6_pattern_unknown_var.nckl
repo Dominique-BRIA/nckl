@@ -1,0 +1,6 @@
+PATTERN pat.bad "Variable inconnue" {
+  vars: { T: state, K: any }
+  T has_key K
+  T has_value K
+  T has_value Z   # !R6.pattern_var
+}

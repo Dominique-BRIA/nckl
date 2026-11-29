@@ -1,0 +1,39 @@
+# ROUND 2 : automate TCP (RFC 9293), DNS/DHCP/NDP, adresse IPv6 (test d'homonymie).
+
+NOTION net.evt_active_open : net.event { name: "Ouverture active" definition: "L'application demande l'ouverture d'une connexion." level: intermediate source: [rfc.9293] }
+NOTION net.evt_passive_open : net.event { name: "Ouverture passive" definition: "L'application se met en écoute." level: intermediate source: [rfc.9293] }
+NOTION net.evt_rcv_syn : net.event { name: "Réception d'un SYN" source: [rfc.9293] }
+NOTION net.evt_rcv_synack : net.event { name: "Réception d'un SYN-ACK" source: [rfc.9293] }
+NOTION net.evt_rcv_ack : net.event { name: "Réception d'un ACK" source: [rfc.9293] }
+NOTION net.evt_rcv_fin : net.event { name: "Réception d'un FIN" source: [rfc.9293] }
+NOTION net.evt_close : net.event { name: "Fermeture demandée" source: [rfc.9293] }
+NOTION net.evt_timeout_2msl : net.event { name: "Fin de la temporisation 2MSL" source: [rfc.9293] }
+
+MACHINE net.tcp_connection for net.tcp {
+  initial: CLOSED
+  final: [CLOSED]
+  CLOSED --net.evt_passive_open--> LISTEN
+  CLOSED --net.evt_active_open / "envoie SYN"--> SYN_SENT
+  LISTEN --net.evt_rcv_syn / "envoie SYN-ACK"--> SYN_RECEIVED
+  SYN_SENT --net.evt_rcv_synack / "envoie ACK"--> ESTABLISHED
+  SYN_RECEIVED --net.evt_rcv_ack--> ESTABLISHED
+  ESTABLISHED --net.evt_close / "envoie FIN"--> FIN_WAIT_1
+  ESTABLISHED --net.evt_rcv_fin / "envoie ACK"--> CLOSE_WAIT
+  FIN_WAIT_1 --net.evt_rcv_ack--> FIN_WAIT_2
+  FIN_WAIT_2 --net.evt_rcv_fin / "envoie ACK"--> TIME_WAIT
+  CLOSE_WAIT --net.evt_close / "envoie FIN"--> LAST_ACK
+  LAST_ACK --net.evt_rcv_ack--> CLOSED
+  TIME_WAIT --net.evt_timeout_2msl--> CLOSED
+}
+
+NOTION net.ipv6_address : net.identifier {
+  name: "Adresse IPv6"
+  alias: ["adresse IP"]
+  definition: "Identifiant de 128 bits d'une interface au niveau réseau."
+  level: intermediate
+  size_bits = 128
+  scope = global
+  source: [rfc.4861]
+}
+
+HOMONYM [net.ipv4_address, net.ipv6_address] { hint: "adresse ip" }

@@ -1,0 +1,17 @@
+# Sources techniques du corpus réseau.
+
+SOURCE rfc.768   { type: rfc  ref: "RFC 768"   title: "User Datagram Protocol" }
+SOURCE rfc.791   { type: rfc  ref: "RFC 791"   title: "Internet Protocol" }
+SOURCE rfc.792   { type: rfc  ref: "RFC 792"   title: "Internet Control Message Protocol" }
+SOURCE rfc.826   { type: rfc  ref: "RFC 826"   title: "An Ethernet Address Resolution Protocol" }
+SOURCE rfc.1034  { type: rfc  ref: "RFC 1034"  title: "Domain Names - Concepts and Facilities" }
+SOURCE rfc.1035  { type: rfc  ref: "RFC 1035"  title: "Domain Names - Implementation and Specification" }
+SOURCE rfc.1812  { type: rfc  ref: "RFC 1812"  title: "Requirements for IP Version 4 Routers" }
+SOURCE rfc.2131  { type: rfc  ref: "RFC 2131"  title: "Dynamic Host Configuration Protocol" }
+SOURCE rfc.4861  { type: rfc  ref: "RFC 4861"  title: "Neighbor Discovery for IP version 6 (IPv6)" }
+SOURCE rfc.5681  { type: rfc  ref: "RFC 5681"  title: "TCP Congestion Control" }
+SOURCE rfc.6298  { type: rfc  ref: "RFC 6298"  title: "Computing TCP's Retransmission Timer" }
+SOURCE rfc.9293  { type: rfc  ref: "RFC 9293"  title: "Transmission Control Protocol (TCP)" }
+SOURCE ieee.802.3 { type: standard  ref: "IEEE 802.3"  title: "IEEE Standard for Ethernet" }
+SOURCE src.internal { type: internal  ref: "Rédaction interne"
+                      title: "Notion rédigée par le concepteur, à rattacher à une source avant validation" }

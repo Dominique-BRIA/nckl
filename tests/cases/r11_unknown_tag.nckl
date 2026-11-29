@@ -1,0 +1,5 @@
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  source: [rfc.1]
+  tags: [crypto]   # !R11.tag "crypto"
+}

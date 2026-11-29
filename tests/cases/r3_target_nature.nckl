@@ -1,0 +1,6 @@
+NOTION net.router : net.actor { name: "Routeur" source: [rfc.1] }
+NOTION net.tcp : net.protocol {
+  name: "TCP"
+  source: [rfc.1]
+  produces -> net.router   # !R3.target
+}

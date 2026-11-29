@@ -1,0 +1,2 @@
+NOTION net.tcp : net.protocol { name: "TCP" source: [rfc.1] }
+PREREQ net.tcp -> net.tcp   # !R5.self

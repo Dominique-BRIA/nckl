@@ -1,0 +1,6 @@
+NOTION net.tcp : net.protocl {   # !R2.family
+  name: "TCP"
+  source: [rfc.1]
+  implements -> net.flow_control
+}
+NOTION net.flow_control : net.mechanism { name: "Contrôle de flux" source: [rfc.1] }
